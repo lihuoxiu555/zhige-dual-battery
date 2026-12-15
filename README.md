@@ -1,0 +1,25 @@
+# 一人双电
+
+双电池套餐的产品文档和双电用户操作演示。单电池套餐不在这里改。
+
+## 演示 / 快速开始
+
+```bash
+cd 一人双电/prototype
+python3 -m http.server 8781
+```
+
+| | 地址 |
+|---|---|
+| **本地** | http://127.0.0.1:8781/index.html |
+| **在线** | https://lihuoxiu555.github.io/zhige-dual-battery/prototype/index.html |
+| **项目** | https://github.com/lihuoxiu555/zhige-dual-battery |
+
+## 交付物
+
+| 路径 | 说明 |
+|---|---|
+| `docs/PRD.md` | 产品需求 |
+| `acceptance-criteria.md` | 验收标准 |
+| `prototype/index.html` | 双电用户操作演示 |
+| `decisions/decision-005.md` | 决策卡片 |

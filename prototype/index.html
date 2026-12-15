@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>一人双电 · 小程序操作演示</title>
+<style>
+  :root {
+    --blue: #3B98F7;
+    --ink: #0A112D;
+    --muted: #777;
+    --line: #eee;
+    --bg: #f2f2f2;
+    --ok: #3a9b4a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #e8eaee;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    color: #222;
+  }
+  .wrap {
+    display: flex;
+    gap: 28px;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 28px 20px 48px;
+  }
+  .phone {
+    width: 375px;
+    height: 780px;
+    background: #fff;
+    border-radius: 28px;
+    box-shadow: 0 16px 40px rgba(10, 17, 45, .18);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .status {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .nav {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-size: 17px;
+    font-weight: 600;
+    background: #fff;
+  }
+  .nav .back {
+    position: absolute;
+    left: 12px;
+    border: 0;
+    background: none;
+    font-size: 22px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .screen {
+    flex: 1;
+    overflow: auto;
+    background: var(--bg);
+    padding-bottom: 72px;
+  }
+  .tab {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 56px;
+    background: #fff;
+    border-top: 1px solid #f0f0f0;
+    display: flex;
+  }
+  .tab button {
+    flex: 1;
+    border: 0;
+    background: none;
+    font-size: 11px;
+    color: #777;
+    cursor: pointer;
+  }
+  .tab button.on { color: var(--ink); font-weight: 600; }
+  .user {
+    background: #fff;
+    padding: 16px;
+  }
+  .phone-no { font-size: 18px; font-weight: 600; }
+  .badge {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 12px;
+    color: #3a9b4a;
+    background: #eef8ef;
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+  .card {
+    margin: 12px 16px 0;
+    height: 168px;
+    border-radius: 12px;
+    background: linear-gradient(120deg, #163a78, #3B98F7 70%);
+    color: #fff;
+    padding: 16px 16px 14px;
+    position: relative;
+    box-shadow: 0 8px 16px rgba(59, 152, 247, .25);
+  }
+  .card h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .card .sub { margin-top: 8px; font-size: 13px; opacity: .95; }
+  .card .hold {
+    margin-top: 10px;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .card .meta { position: absolute; left: 16px; bottom: 14px; font-size: 12px; opacity: .9; }
+  .pill {
+    position: absolute;
+    right: 14px;
+    top: 48px;
+    background: #fff;
+    color: var(--blue);
+    border: 0;
+    border-radius: 16px;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .grid {
+    margin: 12px 16px;
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 8px 4px;
+  }
+  .grid h3 { margin: 0 8px 8px; font-size: 15px; }
+  .icons { display: flex; flex-wrap: wrap; }
+  .icons button {
+    width: 25%;
+    border: 0;
+    background: none;
+    padding: 8px 0 12px;
+    font-size: 12px;
+    color: #333;
+    cursor: pointer;
+  }
+  .icons i {
+    display: block;
+    width: 36px;
+    height: 36px;
+    margin: 0 auto 6px;
+    border-radius: 10px;
+    background: #e8f3ff;
+    color: var(--blue);
+    line-height: 36px;
+    font-style: normal;
+    font-weight: 700;
+  }
+  .panel { margin: 0 16px 12px; background: #fff; border-radius: 10px; overflow: hidden; }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row span { color: var(--muted); }
+  .body { padding: 16px; }
+  .step { display: flex; gap: 10px; margin-bottom: 16px; }
+  .dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #ccc; flex: none; margin-top: 2px;
+  }
+  .dot.on { background: var(--blue); }
+  .step b { display: block; font-size: 15px; }
+  .step em { display: block; margin-top: 4px; font-style: normal; color: var(--muted); font-size: 13px; }
+  .btn {
+    display: block;
+    width: calc(100% - 32px);
+    margin: 8px 16px;
+    height: 44px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .btn.ghost { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+  .btn.warn { background: #fff; color: #d4380d; border: 1px solid #ffccc7; }
+  .btn:disabled { background: #ccc; color: #fff; border: 0; cursor: not-allowed; }
+  .hint { margin: 8px 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .bat {
+    margin: 8px 16px;
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .bat b { display: block; }
+  .bat em { font-style: normal; color: var(--muted); font-size: 12px; }
+  .mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+  }
+  .dialog {
+    width: 280px;
+    background: #fff;
+    border-radius: 12px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .dialog .txt { padding: 22px 16px 16px; font-size: 14px; line-height: 1.6; }
+  .dialog .txt b { display: block; font-size: 16px; margin-bottom: 8px; }
+  .dialog .acts { display: flex; border-top: 1px solid #eee; }
+  .dialog .acts button {
+    flex: 1; height: 46px; border: 0; background: #fff; font-size: 16px; cursor: pointer;
+  }
+  .dialog .acts button + button { border-left: 1px solid #eee; color: #7d9a62; }
+  .toast {
+    position: absolute;
+    left: 40px; right: 40px; top: 46%;
+    background: rgba(0,0,0,.78);
+    color: #fff;
+    border-radius: 8px;
+    padding: 12px 14px;
+    text-align: center;
+    font-size: 14px;
+    z-index: 6;
+  }
+  .side { width: 280px; color: #333; }
+  .side h1 { font-size: 18px; margin: 0 0 8px; }
+  .side p { margin: 0 0 12px; color: #555; font-size: 13px; line-height: 1.6; }
+  .side button {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+    height: 36px;
+    border: 1px solid #d0d5dd;
+    background: #fff;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .log {
+    margin-top: 12px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    min-height: 80px;
+    color: #444;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone" id="phone">
+    <div class="status"><span>9:41</span><span>5G</span></div>
+    <div class="nav" id="nav"></div>
+    <div class="screen" id="screen"></div>
+    <div class="tab" id="tab"></div>
+  </div>
+  <aside class="side">
+    <h1>双电用户操作演示</h1>
+    <p>页面结构对齐智格小程序「我的」服务卡、换电进度和退租确认。右侧按钮只用于跳到三种退套餐起点。</p>
+    <button type="button" id="jumpValid">未到期 · 持有两块</button>
+    <button type="button" id="jumpDue">到期 · 持有两块</button>
+    <button type="button" id="jumpOver">逾期 · 持有两块</button>
+    <button type="button" id="reset">回到刚购买</button>
+    <div class="log" id="log">刚购买双电池套餐。押金已由组织抵扣结清。持有 0/2，服务待激活。</div>
+  </aside>
+</div>
+<script>
+const S = {
+  screen: "mine",
+  phase: "valid",
+  days: 18,
+  activated: false,
+  holds: [],
+  seq: 1,
+  claimMode: "first",
+  swap: null,
+  ret: null,
+  dialog: null,
+  dialogCancel: null,
+  toast: ""
+};
+
+const $ = (id) => document.getElementById(id);
+
+function log(text) { $("log").textContent = text; }
+
+function freshBattery() {
+  const n = String(S.seq++).padStart(4, "0");
+  return { id: "BT" + n, soc: 96 };
+}
+
+function holdText() { return S.holds.length + "/2"; }
+
+function phaseLabel() {
+  if (!S.activated) return "待激活";
+  if (S.phase === "valid") return "剩余 " + S.days + " 天";
+  if (S.phase === "due") return "已到期";
+  if (S.phase === "overdue") return "已逾期";
+  if (S.phase === "returning") return "退还中";
+  if (S.phase === "refund") return "待确认退款";
+  return "";
+}
+
+function canUseService() {
+  return S.activated && S.phase === "valid";
+}
+
+function render() {
+  document.querySelectorAll("#phone .mask, #phone .toast").forEach((n) => n.remove());
+  const titles = {
+    mine: "我的",
+    claim: "领取电池",
+    swap: "换电信息",
+    progress: "完成进度",
+    returnOne: "退回一块",
+    returnPkg: "归还电池并退租"
+  };
+  $("nav").innerHTML = (S.screen === "mine" ? "" : '<button class="back" id="back">‹</button>') + (titles[S.screen] || "");
+  $("tab").style.display = S.screen === "mine" ? "flex" : "none";
+  $("tab").innerHTML = '<button class="on">我的</button><button>订单</button><button>首页</button>';
+  $("screen").innerHTML = screens[S.screen]();
+  $("screen").style.paddingBottom = S.screen === "mine" ? "72px" : "16px";
+  bind();
+}
+
+const screens = {
+  mine() {
+    const bats = S.holds.map((b) => `<div class="row"><span>登记电池</span><b>${b.id} · ${b.soc}%</b></div>`).join("");
+    const second = S.holds.length === 1 && canUseService()
+      ? '<button class="pill" id="claimSecond">领取第二块</button>' : "";
+    const first = S.holds.length === 0 && S.phase !== "refund"
+      ? '<button class="pill" id="claimFirst">领取电池</button>' : "";
+    return `
+      <div class="user">
+        <div class="phone-no">138****1024</div>
+        <div class="badge">已实名</div>
+      </div>
+      <div class="card">
+        <h2>双电池套餐 · 48V</h2>
+        <div class="sub">${phaseLabel()}</div>
+        <div class="hold">已持有 ${holdText()}</div>
+        <div class="meta">${S.activated ? "有效期已从首块领取开始" : "有效期：待激活（领取电池激活）"}</div>
+        ${first}${second}
+      </div>
+      <div class="grid">
+        <h3>常用功能</h3>
+        <div class="icons">
+          <button id="goSwap"><i>换</i>扫码换电</button>
+          <button id="goReturnOne"><i>退</i>退回一块</button>
+          <button id="goReturnPkg"><i>租</i>退套餐</button>
+          <button id="noopOrder"><i>单</i>服务订单</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="row"><span>押金</span><b>已结清 · 组织抵扣</b></div>
+        <div class="row"><span>持有上限</span><b>2</b></div>
+        ${bats || '<div class="row"><span>登记电池</span><b>无</b></div>'}
+      </div>`;
+  },
+  claim() {
+    const n = S.holds.length + 1;
+    return `
+      <div class="body">
+        <div class="step"><div class="dot on"></div><div><b>3 号柜门已打开</b><em>只出一块。第 ${n} 块电池</em></div></div>
+        <div class="step"><div class="dot"></div><div><b>请取出电池并关闭柜门</b><em>取出后才会登记到你的套餐</em></div></div>
+      </div>
+      <button class="btn" id="takeOne">我已取出电池</button>
+      <button class="btn ghost" id="claimFail">门开了但没取到</button>
+      <p class="hint">领到一块就可以离开。系统不会要求必须再领第二块。</p>`;
+  },
+  swap() {
+    if (!S.swap) return "";
+    const left = S.swap.pending.map((b) =>
+      `<div class="bat"><div><b>${b.id}</b><em>本次开始时登记 · ${b.soc}%</em></div><button class="btn" style="width:auto;margin:0" data-in="${b.id}">放入</button></div>`
+    ).join("");
+    return `
+      <div class="panel">
+        <div class="row"><span>电柜</span><b>HZ-CAB-018</b></div>
+        <div class="row"><span>本次可还</span><b>${S.swap.pending.length} 块</b></div>
+      </div>
+      <p class="hint">不用事先选择换几块。把电池放进柜子，柜子读编号。下面用「放入」模拟读到了哪一块。</p>
+      ${left || '<p class="hint">本次可还的电池已经换完。</p>'}
+      <button class="btn warn" id="badInsert">放入未登记电池</button>
+      ${S.swap.fresh ? `<button class="btn warn" id="freshInsert">放入刚取出的 ${S.swap.fresh.id}</button>` : ""}`;
+  },
+  progress() {
+    const p = S.swap;
+    const doneIn = p.step >= 1;
+    const doneOut = p.step >= 2;
+    const batteryId = p.current ? p.current.id : (p.returned[p.returned.length - 1] || "");
+    return `
+      <div class="panel">
+        <div class="row"><span>订单</span><b>SW${p.order}</b></div>
+        <div class="row"><span>设备</span><b>HZ-CAB-018</b></div>
+      </div>
+      <div class="body">
+        <div class="step"><div class="dot on"></div><div><b>${p.inPort} 号柜门已打开</b><em>请放入 ${batteryId}</em></div></div>
+        <div class="step"><div class="dot ${doneIn ? "on" : ""}"></div><div><b>请放入电池并关闭柜门</b><em>请务必确认插好电池</em></div></div>
+        <div class="step"><div class="dot ${doneOut ? "on" : ""}"></div><div><b>${p.outPort} 号柜门${doneOut ? "已打开" : "正在打开"}</b><em>${doneOut ? "新电池已取出" : "请取出新电池并关闭柜门"}</em></div></div>
+      </div>
+      ${p.step < 1 ? '<button class="btn" id="confirmIn">已放入并关门</button>' : ""}
+      ${p.step === 1 ? '<button class="btn" id="confirmOut">已取出新电池</button><button class="btn ghost" id="outFail">出电口没打开</button>' : ""}
+      ${p.step >= 2 ? progressAfter() : ""}`;
+  },
+  returnOne() {
+    const list = S.holds.map((b) =>
+      `<div class="bat"><div><b>${b.id}</b><em>当前登记 · ${b.soc}%</em></div><button class="btn" style="width:auto;margin:0" data-back="${b.id}">还入</button></div>`
+    ).join("");
+    return `<p class="hint">只还一块，不再取新电池。服务继续，押金不退。</p>${list}`;
+  },
+  returnPkg() {
+    const left = (S.ret && S.ret.left) || [];
+    const rows = left.map((b) =>
+      `<div class="bat"><div><b>${b.id}</b><em>退套餐待还</em></div><button class="btn" style="width:auto;margin:0" data-pkg="${b.id}">还入</button></div>`
+    ).join("");
+    return `
+      <div class="panel">
+        <div class="row"><span>服务</span><b>${phaseLabel()}</b></div>
+        <div class="row"><span>待还</span><b>${left.length} 块</b></div>
+      </div>
+      <p class="hint">一次还一块。全部还清后才退那一笔押金并完结。只还一块时退套餐未完成。</p>
+      ${rows || '<p class="hint">电池已还清。</p>'}`;
+  }
+};
+
+function progressAfter() {
+  const more = S.swap.pending.length > 0;
+  return `
+    <p class="hint">这一块已换成 ${S.swap.fresh.id}。持有仍是 ${holdText()}。</p>
+    ${more ? '<button class="btn" id="continueSwap">继续放入另一块</button>' : ""}
+    <button class="btn ghost" id="endSwap">${more ? "结束本次换电" : "已成功，确认返回"}</button>`;
+}
+
+function bind() {
+  const back = $("back");
+  if (back) back.onclick = () => {
+    if (S.screen === "progress" && S.swap && S.swap.step >= 1) {
+      toast("电池已放入，请取出新电池，或走「出电口没打开」");
+      return;
+    }
+    if (S.screen === "progress" && S.swap && S.swap.current) {
+      S.swap.pending.unshift(S.swap.current);
+      S.swap.current = null;
+      S.swap.step = 0;
+      S.screen = "swap";
+      S.dialog = null;
+      render();
+      return;
+    }
+    S.screen = "mine";
+    S.dialog = null;
+    S.dialogCancel = null;
+    render();
+  };
+  on("claimFirst", startClaim);
+  on("claimSecond", () => { S.claimMode = "second"; S.screen = "claim"; render(); });
+  on("takeOne", takeOne);
+  on("claimFail", () => {
+    const text = "没取到电池。持有仍是 " + holdText() + (S.activated ? "" : "，服务仍待激活");
+    log("领取失败：柜门打开但电池未取走。持有 " + holdText() + "。");
+    toast(text);
+  });
+  on("goSwap", startSwap);
+  on("goReturnOne", startReturnOne);
+  on("goReturnPkg", askReturnPkg);
+  on("noopOrder", () => toast("服务订单沿用现有列表，本演示不展开"));
+  document.querySelectorAll("[data-in]").forEach((btn) => {
+    btn.onclick = () => beginCycle(btn.dataset.in);
+  });
+  on("badInsert", () => {
+    log("放入未登记电池：柜子不认可，本次换电未开始。持有 " + holdText() + "。");
+    toast("这块电池不在本次登记里，不能换电");
+  });
+  on("freshInsert", () => {
+    log("放入刚取出的新电池：同一次换电不能再还入。持有 " + holdText() + "。");
+    toast("刚取出的新电池不能在同一次换电里再还入");
+  });
+  on("confirmIn", () => { S.swap.step = 1; render(); });
+  on("confirmOut", finishCycle);
+  on("outFail", () => {
+    toast("出电失败。请取回 " + S.swap.current.id + "。这一块仍登记在你名下");
+    S.swap.pending.unshift(S.swap.current);
+    S.swap.current = null;
+    S.swap.step = 0;
+    S.screen = "swap";
+    log("出电口未打开。原电池恢复登记，新电池未入账。持有 " + holdText() + "。");
+    render();
+  });
+  on("continueSwap", () => { S.screen = "swap"; S.swap.step = 0; render(); });
+  on("endSwap", () => {
+    log("本次换电结束。持有 " + holdText() + "：" + S.holds.map((b) => b.id).join("、") + "。");
+    S.swap = null;
+    S.screen = "mine";
+    render();
+  });
+  document.querySelectorAll("[data-back]").forEach((btn) => {
+    btn.onclick = () => giveBack(btn.dataset.back);
+  });
+  document.querySelectorAll("[data-pkg]").forEach((btn) => {
+    btn.onclick = () => pkgBack(btn.dataset.pkg);
+  });
+  if (S.toast) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = S.toast;
+    $("phone").appendChild(t);
+    const msg = S.toast;
+    S.toast = "";
+    setTimeout(() => { if (t.parentNode) t.remove(); }, 1600);
+    void msg;
+  }
+  if (S.dialog) {
+    const d = document.createElement("div");
+    d.className = "mask";
+    d.innerHTML = S.dialog;
+    $("phone").appendChild(d);
+    const cancel = d.querySelector("[data-cancel]");
+    const ok = d.querySelector("[data-ok]");
+    if (cancel) cancel.onclick = () => {
+      const fn = S.dialogCancel;
+      S.dialog = null;
+      S.dialogCancel = null;
+      if (fn) fn();
+      else render();
+    };
+    if (ok) ok.onclick = S.dialogOk;
+  }
+}
+
+function on(id, fn) {
+  const el = $(id);
+  if (el) el.onclick = fn;
+}
+
+function toast(text) { S.toast = text; render(); }
+
+function startClaim() {
+  if (S.phase === "overdue" || S.phase === "due") {
+    const text = S.phase === "overdue" ? "服务已逾期，不能领电" : "服务已到期，不能领电";
+    log(text + "。持有 " + holdText() + "。");
+    toast(text);
+    return;
+  }
+  if (S.phase === "returning" || S.phase === "refund") {
+    log("退套餐中，不能领电。持有 " + holdText() + "。");
+    toast("退套餐中，不能领电");
+    return;
+  }
+  S.claimMode = "first";
+  S.screen = "claim";
+  render();
+}
+
+function takeOne() {
+  if (S.holds.length >= 2) {
+    log("已持有 2/2，不能再领。");
+    toast("已持有 2/2，不能再领");
+    return;
+  }
+  const b = freshBattery();
+  const first = !S.activated;
+  S.holds.push(b);
+  S.activated = true;
+  if (S.holds.length === 1 && S.claimMode !== "second") {
+    S.dialog = `<div class="dialog"><div class="txt"><b>已领到 ${b.id}</b>持有 ${holdText()}。首次领电完成，服务已开始计时。不需要必须再领第二块。</div>
+      <div class="acts"><button data-cancel>返回我的</button><button data-ok>再领一块</button></div></div>`;
+    S.dialogCancel = () => {
+      S.screen = "mine";
+      log("首次领电结束。持有 " + holdText() + "，第二块未领。");
+      render();
+    };
+    S.dialogOk = () => {
+      S.dialog = null;
+      S.dialogCancel = null;
+      S.claimMode = "second";
+      S.screen = "claim";
+      log("同一次到柜继续领第二块。");
+      render();
+    };
+    log("领取 " + b.id + "。持有 " + holdText() + "。服务开始计时。");
+    render();
+    return;
+  }
+  S.screen = "mine";
+  toast("已领到 " + b.id + "。有效期不重置，未扣换电次数，押金不变");
+  log("又领到 " + b.id + "。持有 " + holdText() + "。有效期不重置，未扣换电次数，押金不变。" + (first ? "" : ""));
+}
+
+function startSwap() {
+  if (!S.holds.length) {
+    log("还没有登记电池，不能换电。");
+    toast("还没有登记电池，不能换电");
+    return;
+  }
+  if (!canUseService()) {
+    const text = S.phase === "overdue" ? "已逾期，不能换电" : S.phase === "due" ? "已到期，不能换电" : (S.phase === "returning" || S.phase === "refund") ? "退套餐未完成，不能换电" : "当前不能换电";
+    log(text + "。持有 " + holdText() + "。");
+    toast(text);
+    return;
+  }
+  S.swap = {
+    order: Date.now().toString().slice(-6),
+    pending: S.holds.map((b) => ({ ...b })),
+    returned: [],
+    fresh: null,
+    current: null,
+    step: 0,
+    inPort: 5,
+    outPort: 8
+  };
+  S.screen = "swap";
+  log("发起一次换电。开始时登记 " + S.swap.pending.map((b) => b.id).join("、") + "。");
+  render();
+}
+
+function beginCycle(id) {
+  const idx = S.swap.pending.findIndex((b) => b.id === id);
+  if (idx < 0) { toast("这块不在本次可还列表里"); return; }
+  S.swap.current = S.swap.pending.splice(idx, 1)[0];
+  S.swap.step = 0;
+  S.screen = "progress";
+  render();
+}
+
+function finishCycle() {
+  if (!S.swap || !S.swap.current) return;
+  const old = S.swap.current;
+  const neu = freshBattery();
+  const i = S.holds.findIndex((b) => b.id === old.id);
+  if (i >= 0) S.holds.splice(i, 1, neu);
+  S.swap.returned.push(old.id);
+  S.swap.fresh = neu;
+  S.swap.current = null;
+  S.swap.step = 2;
+  log("还入 " + old.id + "，取出 " + neu.id + "。持有 " + holdText() + "：" + S.holds.map((b) => b.id).join("、") + "。");
+  render();
+}
+
+function startReturnOne() {
+  if (S.holds.length < 2) {
+    log("只有持有两块时才退回其中一块。当前 " + holdText() + "。");
+    toast("只有持有两块时才退回其中一块");
+    return;
+  }
+  if (S.phase === "returning" || S.phase === "refund") {
+    log("退套餐进行中，请在退套餐里还电池。");
+    toast("退套餐进行中，请在退套餐里还电池");
+    return;
+  }
+  S.screen = "returnOne";
+  render();
+}
+
+function giveBack(id) {
+  S.holds = S.holds.filter((b) => b.id !== id);
+  S.screen = "mine";
+  log("退回 " + id + "，未取新电池。持有 " + holdText() + "。服务继续，押金不退。");
+  render();
+}
+
+function askReturnPkg() {
+  if (S.phase === "refund") {
+    log("已在待确认退款，不能重复发起退套餐。");
+    toast("已在待确认退款");
+    return;
+  }
+  if (S.phase === "returning") {
+    S.ret = S.ret || { left: S.holds.map((b) => ({ ...b })) };
+    S.screen = "returnPkg";
+    render();
+    return;
+  }
+  const day = S.phase === "valid" ? "有效期剩余 " + S.days + " 天。" : (S.phase === "overdue" ? "服务已逾期。" : "服务已到期。");
+  S.dialog = `<div class="dialog"><div class="txt"><b>确认退租</b>${day}<br>退租电池并退租后，<span style="color:#d4380d">服务将无法使用。</span><br>当前持有 ${holdText()}，需还清后才退押金。</div>
+    <div class="acts"><button data-cancel>取消</button><button data-ok>确认退租</button></div></div>`;
+  S.dialogCancel = null;
+  S.dialogOk = () => {
+    S.dialog = null;
+    S.dialogCancel = null;
+    S.refundFrom = S.phase;
+    S.phase = "returning";
+    if (!S.holds.length) {
+      finishRefund();
+      return;
+    }
+    S.ret = { left: S.holds.map((b) => ({ ...b })) };
+    S.screen = "returnPkg";
+    log("已发起退套餐。待还 " + S.holds.length + " 块。换电和领取已关闭。");
+    render();
+  };
+  render();
+}
+
+function pkgBack(id) {
+  S.holds = S.holds.filter((b) => b.id !== id);
+  S.ret.left = S.ret.left.filter((b) => b.id !== id);
+  if (S.ret.left.length) {
+    log("已还 " + id + "。仍待还 " + S.ret.left.map((b) => b.id).join("、") + "。押金不退，退套餐未完成。持有 " + holdText() + "。");
+    render();
+    return;
+  }
+  finishRefund();
+}
+
+function finishRefund() {
+  const early = S.refundFrom === "valid";
+  const money = early
+    ? "待商家确认：退还已结清的那一笔押金（本次为 0），并按套餐规则退剩余服务费。"
+    : "待商家确认：服务天数已用完，不退服务费。押金实付为 0，用户侧无押金可退。";
+  S.phase = "refund";
+  S.holds = [];
+  S.ret = null;
+  S.screen = "mine";
+  const title = S.refundFrom === "overdue" ? "逾期退租，电池已还清。" : S.refundFrom === "due" ? "到期退租，电池已还清。" : "未到期退租，电池已还清。";
+  log(title + money);
+  render();
+}
+
+function reset(phase, days, holds) {
+  S.screen = "mine";
+  S.phase = phase;
+  S.days = days;
+  S.activated = holds > 0;
+  S.holds = [];
+  S.seq = 1;
+  S.swap = null;
+  S.ret = null;
+  S.dialog = null;
+  S.dialogCancel = null;
+  S.refundFrom = null;
+  for (let i = 0; i < holds; i++) S.holds.push(freshBattery());
+  const name = phase === "valid" ? "未到期" : phase === "due" ? "到期" : "逾期";
+  log(name + "，持有 " + holdText() + "。" + (holds ? "登记 " + S.holds.map((b) => b.id).join("、") + "。" : "尚未领电。"));
+  render();
+}
+
+$("reset").onclick = () => {
+  reset("valid", 18, 0);
+  log("刚购买双电池套餐。押金已由组织抵扣结清。持有 0/2，服务待激活。");
+};
+$("jumpValid").onclick = () => reset("valid", 18, 2);
+$("jumpDue").onclick = () => reset("due", 0, 2);
+$("jumpOver").onclick = () => reset("overdue", 0, 2);
+
+render();
+</script>
+</body>
+</html>
