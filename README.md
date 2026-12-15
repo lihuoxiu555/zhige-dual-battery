@@ -11,8 +11,8 @@ python3 -m http.server 8781
 
 | | 地址 |
 |---|---|
-| **本地** | http://127.0.0.1:8781/index.html |
-| **在线** | https://lihuoxiu555.github.io/zhige-dual-battery/prototype/index.html |
+| **本地** | 骑手 http://127.0.0.1:8781/index.html · 管理后台 http://127.0.0.1:8781/admin.html |
+| **在线** | 骑手 https://lihuoxiu555.github.io/zhige-dual-battery/prototype/index.html · 管理后台 https://lihuoxiu555.github.io/zhige-dual-battery/prototype/admin.html |
 | **项目** | https://github.com/lihuoxiu555/zhige-dual-battery |
 
 ## 交付物
@@ -22,4 +22,5 @@ python3 -m http.server 8781
 | `docs/PRD.md` | 产品需求 |
 | `acceptance-criteria.md` | 验收标准 |
 | `prototype/index.html` | 双电用户操作演示 |
+| `prototype/admin.html` | 换电管理后台相关页面演示 |
 | `decisions/decision-005.md` | 决策卡片 |

@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>换电管理后台 · 一人双电</title>
+  <style>
+    :root { --blue:#409eff; --ink:#303133; --muted:#909399; --line:#ebeef5; --bg:#f0f2f5; --side:#1f2d3d; --ok:#67c23a; --warn:#e6a23c; --bad:#f56c6c; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); background: var(--bg); font-size: 14px; }
+    button, input, select, textarea { font: inherit; }
+    .app { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 50px 1fr; height: 100%; }
+    header { grid-column: 1 / -1; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+    header b { font-size: 16px; }
+    header span { color: var(--muted); font-size: 12px; }
+    nav { background: var(--side); color: #bfcbd9; overflow: auto; padding: 8px 0 24px; }
+    nav h2 { margin: 14px 16px 6px; font-size: 12px; color: #6b7785; font-weight: 600; }
+    nav button { display: block; width: 100%; text-align: left; background: transparent; color: inherit; border: 0; padding: 9px 18px; cursor: pointer; }
+    nav button.on, nav button:hover { background: #001528; color: #fff; }
+    main { overflow: auto; padding: 16px; }
+    .card { background: #fff; border-radius: 4px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    h1 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+    .desc { margin: 0 0 14px; color: var(--muted); line-height: 1.6; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .filters input, .filters select, .field input, .field select, .field textarea { height: 32px; border: 1px solid #dcdfe6; border-radius: 4px; padding: 0 8px; background: #fff; }
+    .field textarea { height: 72px; padding: 8px; width: 360px; }
+    .btn { height: 32px; padding: 0 14px; border-radius: 4px; border: 1px solid #dcdfe6; background: #fff; cursor: pointer; }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .link { background: none; border: 0; color: var(--blue); cursor: pointer; padding: 0 6px 0 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
+    th { background: #fafafa; color: #606266; font-weight: 600; }
+    .tag { display: inline-block; padding: 0 8px; height: 22px; line-height: 22px; border-radius: 2px; font-size: 12px; background: #f4f4f5; color: #606266; }
+    .tag.dual { background: #ecf5ff; color: #409eff; }
+    .tag.ok { background: #f0f9eb; color: #67c23a; }
+    .tag.warn { background: #fdf6ec; color: #e6a23c; }
+    .tag.bad { background: #fef0f0; color: #f56c6c; }
+    .empty { text-align: center; color: var(--muted); padding: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .metric { background: #fff; border-radius: 4px; padding: 14px 16px; }
+    .metric b { display: block; font-size: 22px; margin-top: 6px; }
+    .metric span { color: var(--muted); font-size: 12px; }
+    .drawer { margin-top: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 14px; background: #fafcff; }
+    .rows { display: grid; grid-template-columns: 120px 1fr; gap: 8px 12px; margin: 8px 0 12px; }
+    .rows i { color: var(--muted); font-style: normal; }
+    .field { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+    .field label { width: 96px; color: #606266; }
+    .err { color: var(--bad); margin: -4px 0 10px 108px; }
+    .toast { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(0,0,0,.78); color: #fff; padding: 10px 16px; border-radius: 4px; z-index: 5; max-width: 520px; }
+    .sub { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <b>换电管理后台</b>
+    <span>演示账号 admin · 只展示双电要改的模块 · 换电柜通用设置 / 换电柜操作不控制持有上限</span>
+  </header>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div id="toast"></div>
+<script>
+const MENUS = [
+  ["商品管理", [["commodity", "商品管理"]]],
+  ["订单管理", [["cardOrder", "换电卡订单"], ["agreement", "服务协议"], ["swap", "换电订单"], ["returnOrder", "退还订单"]]],
+  ["设备管理", [["voucher", "凭证管理"], ["belong", "电池归属记录"]]],
+  ["组织管理", [["user", "用户管理"]]],
+  ["统计", [["stats", "在用电池"]]]
+];
+
+const DB = {
+  users: {
+    u1: { name: "张敏", phone: "13800001024" },
+    u2: { name: "李航", phone: "13800001088" },
+    u3: { name: "王磊", phone: "13800001102" },
+    u4: { name: "赵倩", phone: "13800001156" },
+    u5: { name: "陈峰", phone: "13800001208" },
+    u6: { name: "周宁", phone: "13800001320" }
+  },
+  commodities: [
+    { id: "SP2026001", name: "48V月卡", type: "换电卡", spec: "48V", billing: "按天", days: 30, price: "99.00", deposit: "300.00", pkg: "单电池", cap: 1, status: "在售", org: "杭州直营" },
+    { id: "SP2026002", name: "48V双电月卡", type: "换电卡", spec: "48V", billing: "按天", days: 30, price: "149.00", deposit: "300.00", pkg: "双电池", cap: 2, status: "在售", org: "杭州直营" },
+    { id: "SP2026003", name: "48V十次卡", type: "换电卡", spec: "48V", billing: "按次", days: 10, price: "79.00", deposit: "300.00", pkg: "单电池", cap: 1, status: "在售", org: "杭州直营" }
+  ],
+  orders: [
+    { id: "CO20261215001", time: "2026-12-15 09:12", user: "u1", commodity: "48V双电月卡", spec: "48V", price: "149.00", qty: 1, days: 30, payable: "449.00", paid: "149.00", depositPay: "0.00", depositNote: "组织抵扣 300，实付押金 0", pkg: "双电池", cap: 2, status: "已支付", payTime: "2026-12-15 09:12", pay: "微信支付" },
+    { id: "CO20261210008", time: "2026-12-10 14:02", user: "u2", commodity: "48V月卡", spec: "48V", price: "99.00", qty: 1, days: 30, payable: "399.00", paid: "399.00", depositPay: "300.00", depositNote: "组织未抵扣，实付押金 300", pkg: "单电池", cap: 1, status: "已支付", payTime: "2026-12-10 14:03", pay: "微信支付" },
+    { id: "CO20261101003", time: "2026-11-01 11:20", user: "u3", commodity: "48V双电月卡", spec: "48V", price: "149.00", qty: 1, days: 30, payable: "449.00", paid: "149.00", depositPay: "0.00", depositNote: "组织抵扣后无需补押金", pkg: "双电池", cap: 2, status: "已支付", payTime: "2026-11-01 11:20", pay: "微信支付" }
+  ],
+  agreements: [
+    { id: "SA1001", user: "u1", pkg: "双电池", cap: 2, phase: "有效", days: 18, bats: [{ id: "BT0003", soc: 96 }, { id: "BT0004", soc: 88 }], frozen: false, note: "首块领取后开始计时。第二块后领，有效期未重置。" },
+    { id: "SA1002", user: "u2", pkg: "单电池", cap: 1, phase: "有效", days: 12, bats: [{ id: "BT1008", soc: 91 }], frozen: false, note: "单电池逻辑不变。持有到 1 后不能再领。" },
+    { id: "SA1003", user: "u3", pkg: "双电池", cap: 2, phase: "已逾期", days: 0, bats: [{ id: "BT2001", soc: 40 }, { id: "BT2002", soc: 36 }], frozen: false, note: "逾期不能领、不能换。系统不自动收回电池。" },
+    { id: "SA1004", user: "u4", pkg: "双电池", cap: 2, phase: "退还中", days: 6, bats: [{ id: "BT3002", soc: 70 }], returned: ["BT3001"], refundFrom: "未到期", frozen: false, note: "还了一块，另一块仍登记。押金未退，服务未完结。" },
+    { id: "SA1005", user: "u5", pkg: "双电池", cap: 2, phase: "冻结", days: 20, bats: [{ id: "BT4001", soc: 80 }], frozen: true, note: "冻结期间不能领、不能换。已登记电池保留。" },
+    { id: "SA1006", user: "u6", pkg: "双电池", cap: 2, phase: "待激活", days: null, bats: [], frozen: false, note: "已购买，押金已结清。还没领电，服务未开始计时。" }
+  ],
+  swaps: [
+    { id: "SW881201", time: "2026-12-14 16:20", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "已完成", cycles: [
+      { n: 1, inn: "BT0001", out: "BT0003", result: "成功", door: "5 → 8" },
+      { n: 2, inn: "BT0002", out: "BT0004", result: "成功", door: "6 → 9" }
+    ], remark: "同一次换电的两次一进一出。开始时登记的两块都换完。" },
+    { id: "SW881188", time: "2026-12-13 10:05", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "部分失败", cycles: [
+      { n: 1, inn: "BT0090", out: "BT0091", result: "成功", door: "3 → 7" },
+      { n: 2, inn: "BT0092", out: "—", result: "出电失败", door: "4 → 未开" }
+    ], remark: "第一块保持成功，不回滚。第二块仍是原电池。待取回未关闭前，另一块不能开始。" },
+    { id: "SW770012", time: "2026-12-12 08:40", user: "u2", agreement: "SA1002", device: "HZ-CAB-006", status: "已完成", cycles: [
+      { n: 1, inn: "BT1001", out: "BT1008", result: "成功", door: "2 → 4" }
+    ], remark: "单电池一次只换一块。没有第二次交换。" }
+  ],
+  belongs: [
+    { battery: "BT0003", time: "2026-12-01 09:40", voucher: "VH2001", user: "u1", port: "—", action: "领取", check: "正常", remark: "双电服务第 1 块。合法持有。" },
+    { battery: "BT0004", time: "2026-12-02 18:12", voucher: "VH2002", user: "u1", port: "—", action: "领取第二块", check: "正常", remark: "同一服务下第二块。不是双归属异常，不要清掉。" },
+    { battery: "BT0003", time: "2026-12-14 16:21", voucher: "VH2001", user: "u1", port: "HZ-CAB-018 / 8", action: "换电换出", check: "正常", remark: "换出后归属仍是该用户，不是柜口。" },
+    { battery: "BT1008", time: "2026-12-10 14:20", voucher: "VH1008", user: "u2", port: "—", action: "领取", check: "正常", remark: "单电池服务，上限 1。" },
+    { battery: "BT0888", time: "2026-11-20 12:00", voucher: "VH0888", user: "u2", port: "HZ-CAB-006 / 2", action: "归属冲突", check: "异常", remark: "同一块电池同时挂在用户和柜口。这才是要清理的双归属。与双电第二块无关。" }
+  ],
+  returns: [
+    { id: "RT9001", agreement: "SA1004", user: "u4", status: "待还电池", kind: "未到期退租", pending: ["BT3002"], done: ["BT3001"], money: "电池未还清，不退押金，不退服务费。" },
+    { id: "RT9002", agreement: "SA2008", user: "u1", status: "待确认退款", kind: "未到期退租", pending: [], done: ["BT0101", "BT0102"], money: "两块已还清。退还购买时那一笔押金（本单实付 0），并按规则退剩余服务费。" },
+    { id: "RT9003", agreement: "SA2009", user: "u3", status: "待确认退款", kind: "逾期退租", pending: [], done: ["BT2001", "BT2002"], money: "服务天数已用完。不退服务费。押金实付为 0，用户侧无押金可退。" }
+  ]
+};
+
+const S = { view: "commodity", detail: null, form: null, toast: "", filters: {}, seq: 4 };
+
+const $ = (id) => document.getElementById(id);
+function userText(id) { const u = DB.users[id]; return u ? u.name + " " + u.phone : id; }
+function tagPkg(pkg) { return `<span class="tag ${pkg === "双电池" ? "dual" : ""}">${pkg}</span>`; }
+function tagPhase(p) {
+  const cls = p === "有效" ? "ok" : p === "已逾期" || p === "异常" ? "bad" : p === "待激活" ? "" : "warn";
+  return `<span class="tag ${cls}">${p}</span>`;
+}
+function batsText(list) { return list && list.length ? list.map((b) => (typeof b === "string" ? b : b.id + " · " + b.soc + "%")).join("、") : "无"; }
+function holdText(a) { return (a.bats ? a.bats.length : 0) + "/" + a.cap; }
+
+function toast(msg) {
+  S.toast = msg;
+  render();
+  setTimeout(() => { S.toast = ""; const t = $("toast"); if (t) t.innerHTML = ""; }, 2200);
+}
+
+function renderNav() {
+  $("nav").innerHTML = MENUS.map(([group, items]) =>
+    `<h2>${group}</h2>` + items.map(([id, name]) =>
+      `<button type="button" data-nav="${id}" class="${S.view === id ? "on" : ""}">${name}</button>`
+    ).join("")
+  ).join("");
+  $("nav").querySelectorAll("[data-nav]").forEach((btn) => {
+    btn.onclick = () => { S.view = btn.dataset.nav; S.detail = null; S.form = null; location.hash = btn.dataset.nav; render(); };
+  });
+}
+
+function filtersHtml(fields) {
+  return `<div class="filters">${fields.join("")}<button class="btn primary" type="button" id="doQuery">查询</button><button class="btn" type="button" id="doReset">重置</button></div>`;
+}
+function val(id, fallback) { return (S.filters[S.view] && S.filters[S.view][id]) || fallback || ""; }
+function readFilters(ids) {
+  const bag = {};
+  ids.forEach((id) => { const el = $(id); if (el) bag[id] = el.value.trim(); });
+  S.filters[S.view] = bag;
+}
+function bindFilters(ids) {
+  const q = $("doQuery");
+  const r = $("doReset");
+  if (q) q.onclick = () => { readFilters(ids); S.detail = null; render(); };
+  if (r) r.onclick = () => { S.filters[S.view] = {}; S.detail = null; render(); };
+}
+
+function table(headers, rows, emptyCol) {
+  const head = `<tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr>`;
+  const body = rows.length ? rows.join("") : `<tr><td class="empty" colspan="${emptyCol}">暂无数据</td></tr>`;
+  return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function commodityPage() {
+  const f = S.filters.commodity || {};
+  let list = DB.commodities.filter((c) => !f.pkg || c.pkg === f.pkg).filter((c) => !f.billing || c.billing === f.billing);
+  if (S.form === "add") {
+    return `<div class="card"><h1>商品管理 / 新增</h1>
+      <p class="desc">换电卡按天时才能选双电池。持有上限由套餐类型决定。押金仍是型号押金减组织和公司抵扣，这里只记录商品押金，不按块数加收。</p>
+      <div class="field"><label>商品名称</label><input id="f-name" placeholder="请输入商品名称" /></div>
+      <div class="field"><label>商品类型</label><select id="f-type"><option>换电卡</option></select></div>
+      <div class="field"><label>商品规格</label><select id="f-spec"><option>48V</option><option>60V</option></select></div>
+      <div class="field"><label>计费方式</label><select id="f-billing"><option>按天</option><option>按次</option></select></div>
+      <div class="field"><label>时长 / 次数</label><input id="f-days" value="30" /></div>
+      <div class="field"><label>单价</label><input id="f-price" placeholder="元" /></div>
+      <div class="field"><label>押金</label><input id="f-deposit" value="300.00" /></div>
+      <div class="field"><label>套餐类型</label><select id="f-pkg"><option>单电池</option><option>双电池</option></select></div>
+      <div class="field"><label>持有上限</label><input id="f-cap" value="1" disabled /></div>
+      <p class="err" id="f-err"></p>
+      <div class="field"><label></label><button class="btn" type="button" id="f-cancel">取消</button><button class="btn primary" type="button" id="f-save">确认</button></div>
+    </div>`;
+  }
+  const rows = list.map((c) => `<tr><td>${c.id}</td><td>${c.name}</td><td>${c.type}</td><td>${c.spec}</td><td>${c.billing} ${c.days}${c.billing === "按天" ? "天" : "次"}</td><td>${c.price}</td><td>${c.deposit}</td><td>${tagPkg(c.pkg)}</td><td>${c.cap}</td><td>${c.status}</td><td>${c.org}</td></tr>`);
+  return `<div class="card"><h1>商品管理</h1>
+    <p class="desc">服务管理配在换电卡商品上。单电池上限 1，双电池上限 2。改商品不会改写已经买走的服务协议。</p>
+    ${filtersHtml([
+      `<select id="pkg"><option value="">套餐类型</option><option ${f.pkg === "单电池" ? "selected" : ""}>单电池</option><option ${f.pkg === "双电池" ? "selected" : ""}>双电池</option></select>`,
+      `<select id="billing"><option value="">计费方式</option><option ${f.billing === "按天" ? "selected" : ""}>按天</option><option ${f.billing === "按次" ? "selected" : ""}>按次</option></select>`
+    ])}
+    <button class="btn primary" type="button" id="addCommodity" style="margin-bottom:12px">新增</button>
+    ${table(["商品编号","商品名称","商品类型","规格","时长","单价","押金","套餐类型","持有上限","状态","所属组织"], rows, 11)}
+    </div>`;
+}
+
+function bindCommodity() {
+  if (S.form === "add") {
+    const pkg = $("f-pkg");
+    const billing = $("f-billing");
+    const cap = $("f-cap");
+    const sync = () => { cap.value = pkg.value === "双电池" ? "2" : "1"; };
+    pkg.onchange = sync;
+    $("f-cancel").onclick = () => { S.form = null; render(); };
+    $("f-save").onclick = () => {
+      const err = $("f-err");
+      const name = $("f-name").value.trim();
+      if (!name) { err.textContent = "请填写商品名称。"; return; }
+      if (!$("f-price").value.trim()) { err.textContent = "请填写单价。"; return; }
+      if (billing.value === "按次" && pkg.value === "双电池") {
+        err.textContent = "次数服务不能选双电池。双电池只支持按天服务。";
+        return;
+      }
+      DB.commodities.unshift({
+        id: "SP202600" + (S.seq++),
+        name, type: "换电卡", spec: $("f-spec").value, billing: billing.value,
+        days: Number($("f-days").value) || 0, price: $("f-price").value, deposit: $("f-deposit").value,
+        pkg: pkg.value, cap: Number(cap.value), status: "在售", org: "杭州直营"
+      });
+      S.form = null;
+      toast("已保存。持有上限 " + cap.value + " 将在用户购买时写入服务协议，之后再改这件商品不会追溯。");
+    };
+    return;
+  }
+  bindFilters(["pkg", "billing"]);
+  const add = $("addCommodity");
+  if (add) add.onclick = () => { S.form = "add"; render(); };
+}
+
+function cardOrderPage() {
+  const f = S.filters.cardOrder || {};
+  const list = DB.orders.filter((o) => !f.pkg || o.pkg === f.pkg).filter((o) => !f.phone || userText(o.user).includes(f.phone));
+  const rows = list.map((o) => `<tr><td>${o.id}</td><td>${o.time}</td><td>${userText(o.user)}</td><td>${o.status}</td><td>${o.spec}</td><td>${o.price}</td><td>${o.days}天</td><td>${o.paid}</td><td>${tagPkg(o.pkg)}</td><td>${o.cap}</td><td>${o.depositNote}</td><td><button class="link" type="button" data-open="${o.id}">详情</button></td></tr>`);
+  let detail = "";
+  const o = DB.orders.find((x) => x.id === S.detail);
+  if (o) {
+    detail = `<div class="drawer"><b>订单 ${o.id}</b><div class="rows">
+      <i>买家</i><span>${userText(o.user)}</span>
+      <i>商品</i><span>${o.commodity} · ${o.spec}</span>
+      <i>套餐类型</i><span>${o.pkg}</span>
+      <i>写入持有上限</i><span>${o.cap}。购买当时写入，与之后是否领取第二块无关。</span>
+      <i>押金</i><span>${o.depositNote}。押金公式不改，不按第二块再收一笔。</span>
+      <i>服务费实付</i><span>${o.paid}</span>
+      <i>付款</i><span>${o.pay} · ${o.payTime}</span>
+    </div></div>`;
+  }
+  return `<div class="card"><h1>换电卡订单</h1>
+    <p class="desc">下单结果要能看到套餐类型、持有上限和押金结清。组织抵扣后实付为 0 也是结清。</p>
+    ${filtersHtml([
+      `<input id="phone" placeholder="手机号 / 姓名" value="${f.phone || ""}" />`,
+      `<select id="pkg"><option value="">套餐类型</option><option ${f.pkg === "双电池" ? "selected" : ""}>双电池</option><option ${f.pkg === "单电池" ? "selected" : ""}>单电池</option></select>`
+    ])}
+    ${table(["订单编号","下单时间","买家","状态","规格","单价","有效时长","实付","套餐类型","持有上限","押金结清","操作"], rows, 12)}
+    ${detail}</div>`;
+}
+
+function agreementPage() {
+  const f = S.filters.agreement || {};
+  const list = DB.agreements.filter((a) => !f.pkg || a.pkg === f.pkg).filter((a) => !f.phase || a.phase === f.phase);
+  const rows = list.map((a) => `<tr><td>${a.id}</td><td>${userText(a.user)}</td><td>${tagPkg(a.pkg)}</td><td>${a.cap}</td><td>${holdText(a)}</td><td>${batsText(a.bats)}</td><td>${a.days == null ? "待激活" : a.days + " 天"}</td><td>${tagPhase(a.phase)}</td><td><button class="link" type="button" data-open="${a.id}">详情</button></td></tr>`);
+  const a = DB.agreements.find((x) => x.id === S.detail);
+  let detail = "";
+  if (a) {
+    const canRenew = a.phase === "有效";
+    const canOperate = a.phase === "有效";
+    detail = `<div class="drawer"><b>服务协议 ${a.id}</b><div class="rows">
+      <i>用户</i><span>${userText(a.user)}</span>
+      <i>套餐类型</i><span>${a.pkg}</span>
+      <i>持有上限</i><span>${a.cap}</span>
+      <i>当前持有</i><span>${holdText(a)}</span>
+      <i>登记电池</i><span>${batsText(a.bats)}</span>
+      <i>已还未完结</i><span>${(a.returned || []).join("、") || "无"}</span>
+      <i>状态</i><span>${a.phase}${a.frozen ? " · 已冻结" : ""}</span>
+      <i>说明</i><span>${a.note}</span>
+    </div>
+    <button class="btn primary" type="button" id="renew" ${canRenew ? "" : "disabled"}>续费 30 天</button>
+    <button class="btn" type="button" id="opsHint">${canOperate ? "可以领取 / 换电" : "当前不能领取、不能换电"}</button>
+    <p class="sub">续费只延长这一份服务。上限不变，已登记电池不重置。冻结、逾期、退还中不能领也不能换。</p>
+    </div>`;
+  }
+  return `<div class="card"><h1>服务协议</h1>
+    <p class="desc">一份协议可以登记 0、1 或 2 块。领到第一块才激活。单电池协议持有到 1 为止。</p>
+    ${filtersHtml([
+      `<select id="pkg"><option value="">套餐类型</option><option ${f.pkg === "双电池" ? "selected" : ""}>双电池</option><option ${f.pkg === "单电池" ? "selected" : ""}>单电池</option></select>`,
+      `<select id="phase"><option value="">状态</option>${["待激活","有效","已逾期","冻结","退还中"].map((p) => `<option ${f.phase === p ? "selected" : ""}>${p}</option>`).join("")}</select>`
+    ])}
+    ${table(["协议编号","用户","套餐类型","上限","当前持有","登记电池","剩余","状态","操作"], rows, 9)}
+    ${detail}</div>`;
+}
+
+function bindAgreement() {
+  bindFilters(["pkg", "phase"]);
+  document.querySelectorAll("[data-open]").forEach((btn) => { btn.onclick = () => { S.detail = btn.dataset.open; render(); }; });
+  const renew = $("renew");
+  if (renew) renew.onclick = () => {
+    const a = DB.agreements.find((x) => x.id === S.detail);
+    const before = batsText(a.bats);
+    a.days += 30;
+    toast("已续费。剩余 " + a.days + " 天。持有上限仍是 " + a.cap + "，登记电池仍是 " + before + "。");
+  };
+  const hint = $("opsHint");
+  if (hint) hint.onclick = () => toast(hint.textContent);
+}
+
+function voucherPage() {
+  const rows = [];
+  DB.agreements.forEach((a) => {
+    rows.push(`<tr><td>VC-${a.id}</td><td>换电卡</td><td>${a.pkg === "双电池" ? "48V 双电" : "48V"}</td><td>${userText(a.user)}</td><td>—</td><td>${a.days == null ? "未激活" : a.days}</td><td>${tagPhase(a.phase)}</td><td>持有 ${holdText(a)}，还可领 ${Math.max(0, a.cap - a.bats.length)} 块</td></tr>`);
+    a.bats.forEach((b) => {
+      rows.push(`<tr><td>VH-${b.id}</td><td>电池持有凭证</td><td>48V</td><td>${userText(a.user)}</td><td>${b.id}</td><td>${a.days == null ? "—" : a.days}</td><td>${tagPhase("有效")}</td><td>挂在协议 ${a.id}</td></tr>`);
+    });
+  });
+  return `<div class="card"><h1>凭证管理</h1>
+    <p class="desc">双电服务在持有数小于上限时还可以再领。单电池持有到 1 后，还可领为 0。逾期、冻结、退还中的协议不能再领。</p>
+    ${table(["凭证编号","类型","规格","归属对象","设备编号","剩余天数","状态","领取口径"], rows, 8)}
+    </div>`;
+}
+
+function swapPage() {
+  const f = S.filters.swap || {};
+  const list = DB.swaps.filter((s) => !f.pkg || (DB.agreements.find((a) => a.id === s.agreement) || {}).pkg === f.pkg);
+  const rows = list.map((s) => {
+    const a = DB.agreements.find((x) => x.id === s.agreement);
+    const last = s.cycles[s.cycles.length - 1];
+    const st = s.status === "已完成" ? "ok" : "bad";
+    return `<tr><td>${s.id}</td><td>${s.time}</td><td>${userText(s.user)}</td><td>${tagPkg(a.pkg)}</td><td>${s.device}</td><td><span class="tag ${st}">${s.status}</span></td><td>${s.cycles.length} 次交换</td><td>换入 ${last.inn}<br>换出 ${last.out}</td><td><button class="link" type="button" data-open="${s.id}">详情</button></td></tr>`;
+  });
+  const s = DB.swaps.find((x) => x.id === S.detail);
+  let detail = "";
+  if (s) {
+    const lines = s.cycles.map((c) => `<tr><td>第 ${c.n} 次</td><td>${c.inn}</td><td>${c.out}</td><td>${c.door}</td><td>${c.result}</td></tr>`).join("");
+    detail = `<div class="drawer"><b>换电订单 ${s.id}</b><p>${s.remark}</p>
+      <table><thead><tr><th>同一次换电</th><th>换入</th><th>换出</th><th>柜门</th><th>结果</th></tr></thead><tbody>${lines}</tbody></table>
+      <p class="sub">柜子按本次开始时登记、且还没在这次换电里还入的电池识别。刚取出的新电池不能在同一次里再还入。运营代换电用同一规则。</p>
+    </div>`;
+  }
+  return `<div class="card"><h1>换电订单</h1>
+    <p class="desc">一次换电可以只有 1 次一进一出，也可以连续 2 次。列表能看出这是双电服务的第几次交换。</p>
+    ${filtersHtml([`<select id="pkg"><option value="">套餐类型</option><option ${f.pkg === "双电池" ? "selected" : ""}>双电池</option><option ${f.pkg === "单电池" ? "selected" : ""}>单电池</option></select>`])}
+    ${table(["订单编号","时间","用户","套餐","电柜","状态","交换次数","最近一对电池","操作"], rows, 9)}
+    ${detail}</div>`;
+}
+
+function belongPage() {
+  const f = S.filters.belong || {};
+  const list = DB.belongs.filter((b) => !f.check || b.check === f.check).filter((b) => !f.battery || b.battery.includes(f.battery));
+  const rows = list.map((b) => `<tr><td>${b.battery}</td><td>${b.time}</td><td>${b.voucher}</td><td>${userText(b.user)}</td><td>${b.port}</td><td>${b.action}</td><td>${tagPhase(b.check === "正常" ? "有效" : "已逾期")}${b.check}</td><td>${b.remark}</td></tr>`);
+  return `<div class="card"><h1>电池归属记录</h1>
+    <p class="desc">同一双电服务下两块电池同时归属该用户是正常状态。一块电池同时挂在用户和柜口，才是要清理的双归属。</p>
+    ${filtersHtml([
+      `<input id="battery" placeholder="电池编号" value="${f.battery || ""}" />`,
+      `<select id="check"><option value="">归属校验</option><option ${f.check === "正常" ? "selected" : ""}>正常</option><option ${f.check === "异常" ? "selected" : ""}>异常</option></select>`
+    ])}
+    ${table(["电池编号","时间","凭证","归属用户","归属端口","操作","校验","备注"], rows, 8)}
+    </div>`;
+}
+
+function returnPage() {
+  const rows = DB.returns.map((r) => `<tr><td>${r.id}</td><td><span class="tag ${r.pending.length ? "warn" : "ok"}">${r.status}</span></td><td>${r.kind}</td><td>${userText(r.user)}</td><td>${r.pending.join("、") || "无"}</td><td><button class="link" type="button" data-open="${r.id}">详情</button></td></tr>`);
+  const r = DB.returns.find((x) => x.id === S.detail);
+  let detail = "";
+  if (r) {
+    const blocked = r.pending.length > 0;
+    detail = `<div class="drawer"><b>退还订单 ${r.id}</b><div class="rows">
+      <i>协议</i><span>${r.agreement}</span>
+      <i>用户</i><span>${userText(r.user)}</span>
+      <i>类型</i><span>${r.kind}</span>
+      <i>已还</i><span>${r.done.join("、") || "无"}</span>
+      <i>待还</i><span>${r.pending.join("、") || "无"}</span>
+      <i>款项</i><span>${r.money}</span>
+    </div>
+    <button class="btn primary" type="button" id="refund" ${blocked ? "disabled" : ""}>${blocked ? "待还清后才能退款" : "确认退款"}</button>
+    <p class="sub">一次还一块。只还其中一块时，退套餐未完成，押金不退。还清当前登记的全部电池后，才按没到期、到期、逾期处理那一笔押金和服务费。</p>
+    </div>`;
+  }
+  return `<div class="card"><h1>退还订单</h1>
+    <p class="desc">双电退套餐的完成条件是当前登记电池还清。还一块只减少持有，不产生退款。</p>
+    ${table(["订单编号","状态","类型","买家","待还电池","操作"], rows, 6)}
+    ${detail}</div>`;
+}
+
+function bindReturn() {
+  document.querySelectorAll("[data-open]").forEach((btn) => { btn.onclick = () => { S.detail = btn.dataset.open; render(); }; });
+  const refund = $("refund");
+  if (refund) refund.onclick = () => {
+    const r = DB.returns.find((x) => x.id === S.detail);
+    if (r.pending.length) { toast("还有待还电池，不能退款完结。"); return; }
+    r.status = "已确认退款";
+    toast(r.money);
+  };
+}
+
+function userPage() {
+  const f = S.filters.user || {};
+  const ids = Object.keys(DB.users).filter((id) => !f.phone || userText(id).includes(f.phone));
+  const rows = ids.map((id) => {
+    const list = DB.agreements.filter((a) => a.user === id);
+    const summary = list.map((a) => a.pkg + " " + holdText(a)).join("；") || "无服务";
+    return `<tr><td>${id.toUpperCase()}</td><td>${DB.users[id].phone}</td><td>${DB.users[id].name}</td><td>已认证</td><td>${summary}</td><td><button class="link" type="button" data-open="${id}">详情</button></td></tr>`;
+  });
+  const id = S.detail;
+  let detail = "";
+  if (id && DB.users[id]) {
+    const list = DB.agreements.filter((a) => a.user === id);
+    const body = list.map((a) => `<tr><td>${a.id}</td><td>${tagPkg(a.pkg)}</td><td>${holdText(a)}</td><td>${batsText(a.bats)}</td><td>${tagPhase(a.phase)}</td></tr>`).join("") || `<tr><td class="empty" colspan="5">没有服务协议</td></tr>`;
+    detail = `<div class="drawer"><b>${userText(id)}</b><table><thead><tr><th>协议</th><th>套餐</th><th>持有</th><th>电池</th><th>状态</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+  return `<div class="card"><h1>用户管理</h1>
+    <p class="desc">用户详情能看到每份服务的上限和每一块登记电池。单电池用户不会出现 0/2。</p>
+    ${filtersHtml([`<input id="phone" placeholder="手机号 / 姓名" value="${f.phone || ""}" />`])}
+    ${table(["账户编号","手机号","姓名","认证","服务持有","操作"], rows, 6)}
+    ${detail}</div>`;
+}
+
+function statsPage() {
+  const dual = DB.agreements.filter((a) => a.pkg === "双电池");
+  const single = DB.agreements.filter((a) => a.pkg === "单电池");
+  const count = (list) => list.reduce((n, a) => n + a.bats.length, 0);
+  const hold1 = dual.filter((a) => a.bats.length === 1).length;
+  const hold2 = dual.filter((a) => a.bats.length === 2).length;
+  const hold0 = dual.filter((a) => a.bats.length === 0).length;
+  const rows = [
+    ["双电池服务", dual.length, count(dual), "按实际登记，不是服务数 × 2"],
+    ["其中持有 0", hold0, 0, "已购买未领电，或已还清"],
+    ["其中持有 1", hold1, hold1, "只领了一块，或退回了一块。服务可以继续"],
+    ["其中持有 2", hold2, hold2, "两块都登记在用户名下"],
+    ["单电池服务", single.length, count(single), "仍按一块计算，口径不变"]
+  ].map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`);
+  return `<div class="grid">
+      <div class="metric"><span>在用电池</span><b>${count(DB.agreements)}</b></div>
+      <div class="metric"><span>双电服务登记电池</span><b>${count(dual)}</b></div>
+      <div class="metric"><span>单电服务登记电池</span><b>${count(single)}</b></div>
+      <div class="metric"><span>双电服务数</span><b>${dual.length}</b></div>
+    </div>
+    <div class="card"><h1>在用电池</h1>
+    <p class="desc">在用电池按当前登记块数累加。双电用户只拿着一块时记 1，不按上限 2 去占统计。</p>
+    ${table(["分组","服务数","登记电池","口径"], rows, 4)}
+    </div>`;
+}
+
+const PAGES = {
+  commodity: [commodityPage, bindCommodity],
+  cardOrder: [cardOrderPage, () => { bindFilters(["phone", "pkg"]); document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { S.detail = b.dataset.open; render(); }); }],
+  agreement: [agreementPage, bindAgreement],
+  voucher: [voucherPage, () => {}],
+  swap: [swapPage, () => { bindFilters(["pkg"]); document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { S.detail = b.dataset.open; render(); }); }],
+  belong: [belongPage, () => bindFilters(["battery", "check"])],
+  returnOrder: [returnPage, bindReturn],
+  user: [userPage, () => { bindFilters(["phone"]); document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { S.detail = b.dataset.open; render(); }); }],
+  stats: [statsPage, () => {}]
+};
+
+function render() {
+  renderNav();
+  const page = PAGES[S.view] || PAGES.commodity;
+  $("main").innerHTML = page[0]();
+  page[1]();
+  $("toast").innerHTML = S.toast ? `<div class="toast">${S.toast}</div>` : "";
+}
+
+const hash = (location.hash || "#commodity").replace("#", "");
+if (PAGES[hash]) S.view = hash;
+render();
+</script>
+</body>
+</html>
