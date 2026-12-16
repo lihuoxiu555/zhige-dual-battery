@@ -393,18 +393,28 @@ const screens = {
   },
   swap() {
     if (!S.swap) return "";
+    if (S.swap.retrieve) {
+      return `
+        <div class="panel">
+          <div class="row"><span>换电订单</span><b>${S.swap.order}</b></div>
+          <div class="row"><span>状态</span><b>待取回</b></div>
+        </div>
+        <p class="hint">请先取回 ${S.swap.retrieve}。这张订单未结束前，不能开下一张换电订单。</p>
+        <button class="btn" id="retrieved">已取回原电池</button>`;
+    }
     const left = S.swap.pending.map((b) =>
-      `<div class="bat"><div><b>${b.id}</b><em>本次开始时登记 · ${b.soc}%</em></div><button class="btn" style="width:auto;margin:0" data-in="${b.id}">放入</button></div>`
+      `<div class="bat"><div><b>${b.id}</b><em>本趟开始时登记 · ${b.soc}%</em></div><button class="btn" style="width:auto;margin:0" data-in="${b.id}">放入</button></div>`
     ).join("");
     return `
       <div class="panel">
         <div class="row"><span>电柜</span><b>HZ-CAB-018</b></div>
-        <div class="row"><span>本次可还</span><b>${S.swap.pending.length} 块</b></div>
+        <div class="row"><span>本趟可还</span><b>${S.swap.pending.length} 块</b></div>
       </div>
-      <p class="hint">不用事先选择换几块。把电池放进柜子，柜子读编号。下面用「放入」模拟读到了哪一块。</p>
-      ${left || '<p class="hint">本次可还的电池已经换完。</p>'}
+      <p class="hint">当前持有的两块柜子都能识别。放入哪一块，就还入哪一块，并生成一张换电订单。连着再换另一块，是下一张订单。</p>
+      ${left || '<p class="hint">本趟可还的电池已经换完。</p>'}
       <button class="btn warn" id="badInsert">放入未登记电池</button>
-      ${S.swap.fresh ? `<button class="btn warn" id="freshInsert">放入刚取出的 ${S.swap.fresh.id}</button>` : ""}`;
+      ${S.swap.fresh ? `<button class="btn warn" id="freshInsert">放入刚取出的 ${S.swap.fresh.id}</button>` : ""}
+      ${S.swap.orders.length ? '<button class="btn ghost" id="endLeave">离开，本趟结束</button>' : ""}`;
   },
   progress() {
     const p = S.swap;
@@ -413,8 +423,8 @@ const screens = {
     const batteryId = p.current ? p.current.id : (p.returned[p.returned.length - 1] || "");
     return `
       <div class="panel">
-        <div class="row"><span>订单</span><b>SW${p.order}</b></div>
-        <div class="row"><span>设备</span><b>HZ-CAB-018</b></div>
+        <div class="row"><span>换电订单</span><b>${p.order}</b></div>
+        <div class="row"><span>本趟</span><b>${p.visit} · 第 ${p.seq} 张</b></div>
       </div>
       <div class="body">
         <div class="step"><div class="dot on"></div><div><b>${p.inPort} 号柜门已打开</b><em>请放入 ${batteryId}</em></div></div>
@@ -449,9 +459,13 @@ const screens = {
 function progressAfter() {
   const more = S.swap.pending.length > 0;
   return `
-    <p class="hint">这一块已换成 ${S.swap.fresh.id}。持有仍是 ${holdText()}。</p>
-    ${more ? '<button class="btn" id="continueSwap">继续放入另一块</button>' : ""}
-    <button class="btn ghost" id="endSwap">${more ? "结束本次换电" : "已成功，确认返回"}</button>`;
+    <p class="hint">换电订单 ${S.swap.order} 已完成，换成 ${S.swap.fresh.id}。持有仍是 ${holdText()}。这张新电池本趟不能再还。</p>
+    ${more ? '<button class="btn" id="continueSwap">继续换另一块，开下一张订单</button>' : ""}
+    <button class="btn ghost" id="endLeave">${more ? "离开，本趟结束" : "两张订单都完成，返回"}</button>
+    ${more ? `<button class="btn ghost" id="endTimeout">超时，本趟结束</button>
+    <button class="btn ghost" id="endCabinet">换到另一台柜子</button>
+    <button class="btn ghost" id="endExit">退出小程序</button>
+    <button class="btn ghost" id="endBle">蓝牙断开</button>` : ""}`;
 }
 
 function bind() {
@@ -495,27 +509,41 @@ function bind() {
     toast("这块电池不在本次登记里，不能换电");
   });
   on("freshInsert", () => {
-    log("放入刚取出的新电池：同一次换电不能再还入。持有 " + holdText() + "。");
-    toast("刚取出的新电池不能在同一次换电里再还入");
+    log("放入刚取出的新电池：本趟下一张换电订单不能还入它。持有 " + holdText() + "。");
+    toast("这张新电池要等离开本趟后，才能再换");
   });
   on("confirmIn", () => { S.swap.step = 1; render(); });
   on("confirmOut", finishCycle);
   on("outFail", () => {
-    toast("出电失败。请取回 " + S.swap.current.id + "。这一块仍登记在你名下");
+    const id = S.swap.current.id;
+    S.swap.orders.push({ id: S.swap.order, inn: id, out: "—" });
+    S.swap.retrieve = id;
     S.swap.pending.unshift(S.swap.current);
     S.swap.current = null;
     S.swap.step = 0;
     S.screen = "swap";
-    log("出电口未打开。原电池恢复登记，新电池未入账。持有 " + holdText() + "。");
+    toast("出电失败。请取回 " + id + "。取回前不能开下一张订单");
+    log("换电订单 " + S.swap.order + " 出电失败。原电池待取回，未完成前不能开下一张订单。持有 " + holdText() + "。");
     render();
   });
-  on("continueSwap", () => { S.screen = "swap"; S.swap.step = 0; render(); });
-  on("endSwap", () => {
-    log("本次换电结束。持有 " + holdText() + "：" + S.holds.map((b) => b.id).join("、") + "。");
-    S.swap = null;
-    S.screen = "mine";
+  on("retrieved", () => {
+    S.swap.retrieve = null;
+    log("原电池已取回。可以离开，或给剩余原电池再开一张换电订单。");
+    toast("已取回。本趟还可以继续换剩余的原电池");
     render();
   });
+  on("continueSwap", () => {
+    S.screen = "swap";
+    S.swap.step = 0;
+    S.swap.order = null;
+    log("本趟未结束。下一张换电订单只接受尚未还入的原电池。");
+    render();
+  });
+  on("endLeave", () => endVisit("用户点击离开"));
+  on("endTimeout", () => endVisit("达到现有换电订单超时"));
+  on("endCabinet", () => endVisit("换到另一台柜子，新柜子另开一趟"));
+  on("endExit", () => endVisit("小程序退出"));
+  on("endBle", () => endVisit("蓝牙断开"));
   document.querySelectorAll("[data-back]").forEach((btn) => {
     btn.onclick = () => giveBack(btn.dataset.back);
   });
@@ -622,8 +650,12 @@ function startSwap() {
     return;
   }
   S.swap = {
-    order: Date.now().toString().slice(-6),
+    visit: "VT" + Date.now().toString().slice(-6),
+    opened: S.holds.map((b) => b.id),
     pending: S.holds.map((b) => ({ ...b })),
+    orders: [],
+    order: null,
+    seq: 0,
     returned: [],
     fresh: null,
     current: null,
@@ -632,16 +664,20 @@ function startSwap() {
     outPort: 8
   };
   S.screen = "swap";
-  log("发起一次换电。开始时登记 " + S.swap.pending.map((b) => b.id).join("、") + "。");
+  log("本趟 " + S.swap.visit + " 开始。可还电池 " + S.swap.opened.join("、") + "。每换成一块生成一张换电订单。");
   render();
 }
 
 function beginCycle(id) {
+  if (S.swap.retrieve) { toast("上一张换电订单待取回，不能开下一张"); return; }
   const idx = S.swap.pending.findIndex((b) => b.id === id);
-  if (idx < 0) { toast("这块不在本次可还列表里"); return; }
+  if (idx < 0) { toast("这块不在本趟可还列表里"); return; }
+  S.swap.seq += 1;
+  S.swap.order = "SW" + Date.now().toString().slice(-5) + S.swap.seq;
   S.swap.current = S.swap.pending.splice(idx, 1)[0];
   S.swap.step = 0;
   S.screen = "progress";
+  log("生成换电订单 " + S.swap.order + "，本趟第 " + S.swap.seq + " 张。还入 " + id + "。");
   render();
 }
 
@@ -652,10 +688,11 @@ function finishCycle() {
   const i = S.holds.findIndex((b) => b.id === old.id);
   if (i >= 0) S.holds.splice(i, 1, neu);
   S.swap.returned.push(old.id);
+  S.swap.orders.push({ id: S.swap.order, inn: old.id, out: neu.id });
   S.swap.fresh = neu;
   S.swap.current = null;
   S.swap.step = 2;
-  log("还入 " + old.id + "，取出 " + neu.id + "。持有 " + holdText() + "：" + S.holds.map((b) => b.id).join("、") + "。");
+  log("换电订单 " + S.swap.order + " 完成。还入 " + old.id + "，取出 " + neu.id + "。持有 " + holdText() + "：" + S.holds.map((b) => b.id).join("、") + "。");
   render();
 }
 
@@ -674,10 +711,19 @@ function startReturnOne() {
   render();
 }
 
+function endVisit(reason) {
+  const ids = S.swap.orders.map((o) => o.id).join("、") || "无";
+  log("本趟 " + S.swap.visit + " 结束，原因：" + reason + "。换电订单 " + S.swap.orders.length + " 张：" + ids + "。持有 " + holdText() + "：" + S.holds.map((b) => b.id).join("、") + "。下一趟按当前登记认电池。");
+  S.swap = null;
+  S.screen = "mine";
+  render();
+}
+
 function giveBack(id) {
+  const rec = "RT" + Date.now().toString().slice(-6);
   S.holds = S.holds.filter((b) => b.id !== id);
   S.screen = "mine";
-  log("退回 " + id + "，未取新电池。持有 " + holdText() + "。服务继续，押金不退。");
+  log("退电记录 " + rec + "：还入 " + id + "，未取新电池。只生成这一条。持有 " + holdText() + "。服务继续，押金不退。");
   render();
 }
 
@@ -706,7 +752,7 @@ function askReturnPkg() {
       finishRefund();
       return;
     }
-    S.ret = { left: S.holds.map((b) => ({ ...b })) };
+    S.ret = { left: S.holds.map((b) => ({ ...b })), records: [] };
     S.screen = "returnPkg";
     log("已发起退套餐。待还 " + S.holds.length + " 块。换电和领取已关闭。");
     render();
@@ -715,10 +761,13 @@ function askReturnPkg() {
 }
 
 function pkgBack(id) {
+  const rec = "RT" + Date.now().toString().slice(-6);
+  S.ret.records = S.ret.records || [];
+  S.ret.records.push(rec + " " + id);
   S.holds = S.holds.filter((b) => b.id !== id);
   S.ret.left = S.ret.left.filter((b) => b.id !== id);
   if (S.ret.left.length) {
-    log("已还 " + id + "。仍待还 " + S.ret.left.map((b) => b.id).join("、") + "。押金不退，退套餐未完成。持有 " + holdText() + "。");
+    log("退电记录 " + rec + "：已还 " + id + "。仍待另一条。押金不退，退套餐未完成。持有 " + holdText() + "。");
     render();
     return;
   }
@@ -726,6 +775,9 @@ function pkgBack(id) {
 }
 
 function finishRefund() {
+  const records = S.ret && S.ret.records && S.ret.records.length
+    ? "退电记录 " + S.ret.records.join("、") + "。共 " + S.ret.records.length + " 条。"
+    : "";
   const early = S.refundFrom === "valid";
   const money = early
     ? "待商家确认：退还已结清的那一笔押金（本次为 0），并按套餐规则退剩余服务费。"
@@ -735,7 +787,7 @@ function finishRefund() {
   S.ret = null;
   S.screen = "mine";
   const title = S.refundFrom === "overdue" ? "逾期退租，电池已还清。" : S.refundFrom === "due" ? "到期退租，电池已还清。" : "未到期退租，电池已还清。";
-  log(title + money);
+  log(records + title + money);
   render();
 }
 

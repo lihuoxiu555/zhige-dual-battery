@@ -23,4 +23,7 @@ python3 -m http.server 8781
 | `acceptance-criteria.md` | 验收标准 |
 | `prototype/index.html` | 双电用户操作演示 |
 | `prototype/admin.html` | 换电管理后台相关页面演示 |
+| `docs/开发设定.md` | 字段、本趟结束、退电记录、异常范围 |
 | `decisions/decision-005.md` | 决策卡片 |
+| `decisions/decision-006.md` | 连着换两块记两张换电订单 |
+| `decisions/decision-007.md` | 协议升级、本趟结束、退电记录、异常范围 |

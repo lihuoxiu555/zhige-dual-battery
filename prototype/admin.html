@@ -77,7 +77,8 @@ const DB = {
     u3: { name: "王磊", phone: "13800001102" },
     u4: { name: "赵倩", phone: "13800001156" },
     u5: { name: "陈峰", phone: "13800001208" },
-    u6: { name: "周宁", phone: "13800001320" }
+    u6: { name: "周宁", phone: "13800001320" },
+    u7: { name: "老协议", phone: "13800001400" }
   },
   commodities: [
     { id: "SP2026001", name: "48V月卡", type: "换电卡", spec: "48V", billing: "按天", days: 30, price: "99.00", deposit: "300.00", pkg: "单电池", cap: 1, status: "在售", org: "杭州直营" },
@@ -95,20 +96,15 @@ const DB = {
     { id: "SA1003", user: "u3", pkg: "双电池", cap: 2, phase: "已逾期", days: 0, bats: [{ id: "BT2001", soc: 40 }, { id: "BT2002", soc: 36 }], frozen: false, note: "逾期不能领、不能换。系统不自动收回电池。" },
     { id: "SA1004", user: "u4", pkg: "双电池", cap: 2, phase: "退还中", days: 6, bats: [{ id: "BT3002", soc: 70 }], returned: ["BT3001"], refundFrom: "未到期", frozen: false, note: "还了一块，另一块仍登记。押金未退，服务未完结。" },
     { id: "SA1005", user: "u5", pkg: "双电池", cap: 2, phase: "冻结", days: 20, bats: [{ id: "BT4001", soc: 80 }], frozen: true, note: "冻结期间不能领、不能换。已登记电池保留。" },
-    { id: "SA1006", user: "u6", pkg: "双电池", cap: 2, phase: "待激活", days: null, bats: [], frozen: false, note: "已购买，押金已结清。还没领电，服务未开始计时。" }
+    { id: "SA1006", user: "u6", pkg: "双电池", cap: 2, phase: "待激活", days: null, bats: [], frozen: false, note: "已购买，押金已结清。还没领电，服务未开始计时。" },
+    { id: "SA0099", user: "u7", pkg: "单电池", cap: 1, phase: "有效", days: 9, bats: [{ id: "BT0099", soc: 77 }], frozen: false, note: "升级前的历史协议。没有套餐类型，按单电池处理，上限 1。不回填成双电池。" }
   ],
   swaps: [
-    { id: "SW881201", time: "2026-12-14 16:20", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "已完成", cycles: [
-      { n: 1, inn: "BT0001", out: "BT0003", result: "成功", door: "5 → 8" },
-      { n: 2, inn: "BT0002", out: "BT0004", result: "成功", door: "6 → 9" }
-    ], remark: "同一次换电的两次一进一出。开始时登记的两块都换完。" },
-    { id: "SW881188", time: "2026-12-13 10:05", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "部分失败", cycles: [
-      { n: 1, inn: "BT0090", out: "BT0091", result: "成功", door: "3 → 7" },
-      { n: 2, inn: "BT0092", out: "—", result: "出电失败", door: "4 → 未开" }
-    ], remark: "第一块保持成功，不回滚。第二块仍是原电池。待取回未关闭前，另一块不能开始。" },
-    { id: "SW770012", time: "2026-12-12 08:40", user: "u2", agreement: "SA1002", device: "HZ-CAB-006", status: "已完成", cycles: [
-      { n: 1, inn: "BT1001", out: "BT1008", result: "成功", door: "2 → 4" }
-    ], remark: "单电池一次只换一块。没有第二次交换。" }
+    { id: "SW881201", visit: "VT1214", seq: 1, time: "2026-12-14 16:20", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "已完成", inn: "BT0001", out: "BT0003", door: "5 → 8", remark: "本趟第 1 张。开始时登记 BT0001、BT0002。" },
+    { id: "SW881202", visit: "VT1214", seq: 2, time: "2026-12-14 16:24", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "已完成", inn: "BT0002", out: "BT0004", door: "6 → 9", remark: "本趟第 2 张。可还电池只有 BT0002。不接受第 1 张取出的 BT0003。" },
+    { id: "SW881188", visit: "VT1213", seq: 1, time: "2026-12-13 10:05", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "已完成", inn: "BT0090", out: "BT0091", door: "3 → 7", remark: "本趟第 1 张已完成。不因下一张失败回滚。" },
+    { id: "SW881189", visit: "VT1213", seq: 2, time: "2026-12-13 10:08", user: "u1", agreement: "SA1001", device: "HZ-CAB-018", status: "出电失败", inn: "BT0092", out: "—", door: "4 → 未开", remark: "本趟第 2 张失败。BT0092 仍登记。待取回未结束前不能再开第三张。" },
+    { id: "SW770012", visit: "VT1212", seq: 1, time: "2026-12-12 08:40", user: "u2", agreement: "SA1002", device: "HZ-CAB-006", status: "已完成", inn: "BT1001", out: "BT1008", door: "2 → 4", remark: "单电池只有一张换电订单。" }
   ],
   belongs: [
     { battery: "BT0003", time: "2026-12-01 09:40", voucher: "VH2001", user: "u1", port: "—", action: "领取", check: "正常", remark: "双电服务第 1 块。合法持有。" },
@@ -118,9 +114,16 @@ const DB = {
     { battery: "BT0888", time: "2026-11-20 12:00", voucher: "VH0888", user: "u2", port: "HZ-CAB-006 / 2", action: "归属冲突", check: "异常", remark: "同一块电池同时挂在用户和柜口。这才是要清理的双归属。与双电第二块无关。" }
   ],
   returns: [
-    { id: "RT9001", agreement: "SA1004", user: "u4", status: "待还电池", kind: "未到期退租", pending: ["BT3002"], done: ["BT3001"], money: "电池未还清，不退押金，不退服务费。" },
-    { id: "RT9002", agreement: "SA2008", user: "u1", status: "待确认退款", kind: "未到期退租", pending: [], done: ["BT0101", "BT0102"], money: "两块已还清。退还购买时那一笔押金（本单实付 0），并按规则退剩余服务费。" },
-    { id: "RT9003", agreement: "SA2009", user: "u3", status: "待确认退款", kind: "逾期退租", pending: [], done: ["BT2001", "BT2002"], money: "服务天数已用完。不退服务费。押金实付为 0，用户侧无押金可退。" }
+    { id: "RT90011", batch: "RB9001", seq: 1, agreement: "SA1004", user: "u4", battery: "BT3001", status: "已还入", kind: "未到期退电", money: "第 1 条已还入。第 2 条未完成，不退款。" },
+    { id: "RT90012", batch: "RB9001", seq: 2, agreement: "SA1004", user: "u4", battery: "BT3002", status: "待还入", kind: "未到期退电", money: "还入后两条都完成，才退那一笔押金。" },
+    { id: "RT90021", batch: "RB9002", seq: 1, agreement: "SA2008", user: "u1", battery: "BT0101", status: "已还入", kind: "未到期退电", money: "两条都已还入。退还购买时那一笔押金（本单实付 0），并按规则退剩余服务费。" },
+    { id: "RT90022", batch: "RB9002", seq: 2, agreement: "SA2008", user: "u1", battery: "BT0102", status: "已还入", kind: "未到期退电", money: "两条都已还入。退还购买时那一笔押金（本单实付 0），并按规则退剩余服务费。" },
+    { id: "RT90031", batch: "RB9003", seq: 1, agreement: "SA2009", user: "u3", battery: "BT2001", status: "已还入", kind: "逾期退电", money: "服务天数已用完。不退服务费。押金实付为 0。" },
+    { id: "RT90032", batch: "RB9003", seq: 2, agreement: "SA2009", user: "u3", battery: "BT2002", status: "已还入", kind: "逾期退电", money: "服务天数已用完。不退服务费。押金实付为 0。" },
+    { id: "RT9101", batch: "RB9101", seq: 1, agreement: "SA1001", user: "u1", battery: "BT0003", status: "编号读不出", kind: "一块读不出", money: "沿用单电池读不出处理，只处理这一块。BT0004 仍登记。" },
+    { id: "RT9102", batch: "RB9102", seq: 1, agreement: "SA1003", user: "u3", battery: "BT2001", status: "丢失", kind: "一块丢失", money: "沿用单电池丢失处理，只处理这一块。另一块仍登记。" },
+    { id: "RT91031", batch: "RB9103", seq: 1, agreement: "SA1003", user: "u3", battery: "BT2001", status: "丢失", kind: "两块都丢失", money: "两块都走单电池丢失处理。" },
+    { id: "RT91032", batch: "RB9103", seq: 2, agreement: "SA1003", user: "u3", battery: "BT2002", status: "丢失", kind: "两块都丢失", money: "两块都走单电池丢失处理。" }
   ]
 };
 
@@ -291,7 +294,7 @@ function agreementPage() {
     </div>`;
   }
   return `<div class="card"><h1>服务协议</h1>
-    <p class="desc">一份协议可以登记 0、1 或 2 块。领到第一块才激活。单电池协议持有到 1 为止。</p>
+    <p class="desc">升级后一份协议最多登记 2 块。升级前的历史协议一律按单电池，上限 1。</p>
     ${filtersHtml([
       `<select id="pkg"><option value="">套餐类型</option><option ${f.pkg === "双电池" ? "selected" : ""}>双电池</option><option ${f.pkg === "单电池" ? "selected" : ""}>单电池</option></select>`,
       `<select id="phase"><option value="">状态</option>${["待激活","有效","已逾期","冻结","退还中"].map((p) => `<option ${f.phase === p ? "selected" : ""}>${p}</option>`).join("")}</select>`
@@ -333,23 +336,29 @@ function swapPage() {
   const list = DB.swaps.filter((s) => !f.pkg || (DB.agreements.find((a) => a.id === s.agreement) || {}).pkg === f.pkg);
   const rows = list.map((s) => {
     const a = DB.agreements.find((x) => x.id === s.agreement);
-    const last = s.cycles[s.cycles.length - 1];
     const st = s.status === "已完成" ? "ok" : "bad";
-    return `<tr><td>${s.id}</td><td>${s.time}</td><td>${userText(s.user)}</td><td>${tagPkg(a.pkg)}</td><td>${s.device}</td><td><span class="tag ${st}">${s.status}</span></td><td>${s.cycles.length} 次交换</td><td>换入 ${last.inn}<br>换出 ${last.out}</td><td><button class="link" type="button" data-open="${s.id}">详情</button></td></tr>`;
+    return `<tr><td>${s.id}</td><td>${s.visit}</td><td>第 ${s.seq} 张</td><td>${s.time}</td><td>${userText(s.user)}</td><td>${tagPkg(a.pkg)}</td><td><span class="tag ${st}">${s.status}</span></td><td>换入 ${s.inn}<br>换出 ${s.out}</td><td><button class="link" type="button" data-open="${s.id}">详情</button></td></tr>`;
   });
   const s = DB.swaps.find((x) => x.id === S.detail);
   let detail = "";
   if (s) {
-    const lines = s.cycles.map((c) => `<tr><td>第 ${c.n} 次</td><td>${c.inn}</td><td>${c.out}</td><td>${c.door}</td><td>${c.result}</td></tr>`).join("");
-    detail = `<div class="drawer"><b>换电订单 ${s.id}</b><p>${s.remark}</p>
-      <table><thead><tr><th>同一次换电</th><th>换入</th><th>换出</th><th>柜门</th><th>结果</th></tr></thead><tbody>${lines}</tbody></table>
-      <p class="sub">柜子按本次开始时登记、且还没在这次换电里还入的电池识别。刚取出的新电池不能在同一次里再还入。运营代换电用同一规则。</p>
+    const mates = DB.swaps.filter((x) => x.visit === s.visit && x.id !== s.id);
+    const mate = mates.length ? mates.map((x) => x.id + "（第 " + x.seq + " 张，" + x.status + "）").join("、") : "无";
+    detail = `<div class="drawer"><b>换电订单 ${s.id}</b><div class="rows">
+      <i>本趟</i><span>${s.visit} · 第 ${s.seq} 张</span>
+      <i>同趟其他订单</i><span>${mate}</span>
+      <i>换入 / 换出</i><span>${s.inn} → ${s.out}</span>
+      <i>柜门</i><span>${s.door}</span>
+      <i>状态</i><span>${s.status}</span>
+      <i>说明</i><span>${s.remark}</span>
+    </div>
+    <p class="sub">连着换两块是两张换电订单。第二张只认本趟开始时还没还入的电池。用户离开后本趟结束，新电池才能在下一次换电还入。</p>
     </div>`;
   }
   return `<div class="card"><h1>换电订单</h1>
-    <p class="desc">一次换电可以只有 1 次一进一出，也可以连续 2 次。列表能看出这是双电服务的第几次交换。</p>
+    <p class="desc">一张订单一进一出。双电用户连着换两块时，列表是两行，本趟标记相同。换电订单数按行数计。</p>
     ${filtersHtml([`<select id="pkg"><option value="">套餐类型</option><option ${f.pkg === "双电池" ? "selected" : ""}>双电池</option><option ${f.pkg === "单电池" ? "selected" : ""}>单电池</option></select>`])}
-    ${table(["订单编号","时间","用户","套餐","电柜","状态","交换次数","最近一对电池","操作"], rows, 9)}
+    ${table(["订单编号","本趟","次序","时间","用户","套餐","状态","换入换出","操作"], rows, 9)}
     ${detail}</div>`;
 }
 
@@ -368,26 +377,33 @@ function belongPage() {
 }
 
 function returnPage() {
-  const rows = DB.returns.map((r) => `<tr><td>${r.id}</td><td><span class="tag ${r.pending.length ? "warn" : "ok"}">${r.status}</span></td><td>${r.kind}</td><td>${userText(r.user)}</td><td>${r.pending.join("、") || "无"}</td><td><button class="link" type="button" data-open="${r.id}">详情</button></td></tr>`);
+  const rows = DB.returns.map((r) => {
+    const st = r.status === "已还入" || r.status === "已确认退款" ? "ok" : r.status === "待还入" ? "warn" : "bad";
+    return `<tr><td>${r.id}</td><td>${r.batch}</td><td>第 ${r.seq} 条</td><td>${r.battery}</td><td><span class="tag ${st}">${r.status}</span></td><td>${r.kind}</td><td>${userText(r.user)}</td><td><button class="link" type="button" data-open="${r.id}">详情</button></td></tr>`;
+  });
   const r = DB.returns.find((x) => x.id === S.detail);
   let detail = "";
   if (r) {
-    const blocked = r.pending.length > 0;
-    detail = `<div class="drawer"><b>退还订单 ${r.id}</b><div class="rows">
+    const mates = DB.returns.filter((x) => x.batch === r.batch);
+    const settled = (x) => x.status === "已还入" || x.status === "已确认退款";
+    const open = mates.some((x) => !settled(x));
+    const already = mates.every((x) => x.status === "已确认退款");
+    const mateText = mates.map((x) => x.id + " " + x.battery + " " + x.status).join("；");
+    detail = `<div class="drawer"><b>退电记录 ${r.id}</b><div class="rows">
+      <i>批次</i><span>${r.batch} · 第 ${r.seq} 条</span>
+      <i>同批记录</i><span>${mateText}</span>
+      <i>电池</i><span>${r.battery}</span>
       <i>协议</i><span>${r.agreement}</span>
-      <i>用户</i><span>${userText(r.user)}</span>
-      <i>类型</i><span>${r.kind}</span>
-      <i>已还</i><span>${r.done.join("、") || "无"}</span>
-      <i>待还</i><span>${r.pending.join("、") || "无"}</span>
+      <i>范围</i><span>${r.kind}</span>
       <i>款项</i><span>${r.money}</span>
     </div>
-    <button class="btn primary" type="button" id="refund" ${blocked ? "disabled" : ""}>${blocked ? "待还清后才能退款" : "确认退款"}</button>
-    <p class="sub">一次还一块。只还其中一块时，退套餐未完成，押金不退。还清当前登记的全部电池后，才按没到期、到期、逾期处理那一笔押金和服务费。</p>
+    <button class="btn primary" type="button" id="refund" ${open || already ? "disabled" : ""}>${already ? "已确认退款" : open ? "本批还有未还入的电池" : "确认退款"}</button>
+    <p class="sub">一条退电记录对应一块电池。双电两块都退时是两条。编号读不出和丢失沿用单电池处理，这里只标明是一块还是两块。</p>
     </div>`;
   }
   return `<div class="card"><h1>退还订单</h1>
-    <p class="desc">双电退套餐的完成条件是当前登记电池还清。还一块只减少持有，不产生退款。</p>
-    ${table(["订单编号","状态","类型","买家","待还电池","操作"], rows, 6)}
+    <p class="desc">退电走退电流程。每块电池一条记录。双电用户两块都退，列表是两行，批次号相同。</p>
+    ${table(["记录编号","批次","次序","电池","状态","范围","用户","操作"], rows, 8)}
     ${detail}</div>`;
 }
 
@@ -396,9 +412,11 @@ function bindReturn() {
   const refund = $("refund");
   if (refund) refund.onclick = () => {
     const r = DB.returns.find((x) => x.id === S.detail);
-    if (r.pending.length) { toast("还有待还电池，不能退款完结。"); return; }
-    r.status = "已确认退款";
+    const mates = DB.returns.filter((x) => x.batch === r.batch);
+    if (mates.some((x) => x.status !== "已还入")) { toast("本批还有未还入或尚未按单电池规则结案的电池，不能退款。"); return; }
+    mates.forEach((x) => { x.status = "已确认退款"; });
     toast(r.money);
+    render();
   };
 }
 
