@@ -90,6 +90,26 @@
     cursor: pointer;
   }
   .tab button.on { color: var(--ink); font-weight: 600; }
+  .search {
+    margin: 12px 16px;
+    background: #fff;
+    border-radius: 20px;
+    padding: 10px 14px;
+    color: #999;
+    font-size: 14px;
+  }
+  .segs { display: flex; gap: 8px; margin: 12px 16px; }
+  .seg {
+    flex: 1;
+    height: 32px;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    color: #666;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .seg.on { background: var(--blue); color: #fff; }
   .user {
     background: #fff;
     padding: 16px;
@@ -279,7 +299,7 @@
   </div>
   <aside class="side">
     <h1>双电用户操作演示</h1>
-    <p>页面结构对齐智格小程序「我的」服务卡、换电进度和退租确认。右侧按钮只用于跳到三种退套餐起点。</p>
+    <p>底部可切换首页、订单、我的。首页看两块电池，订单看购买、换电和退电。右侧按钮只用于跳到三种退套餐起点。</p>
     <button type="button" id="jumpValid">未到期 · 持有两块</button>
     <button type="button" id="jumpDue">到期 · 持有两块</button>
     <button type="button" id="jumpOver">逾期 · 持有两块</button>
@@ -300,7 +320,13 @@ const S = {
   ret: null,
   dialog: null,
   dialogCancel: null,
-  toast: ""
+  toast: "",
+  tab: "mine",
+  homeIndex: 0,
+  orderSeg: "swap",
+  openOrder: null,
+  swapLedger: [],
+  returnLedger: []
 };
 
 const $ = (id) => document.getElementById(id);
@@ -331,6 +357,8 @@ function canUseService() {
 function render() {
   document.querySelectorAll("#phone .mask, #phone .toast").forEach((n) => n.remove());
   const titles = {
+    home: "首页",
+    orders: "订单",
     mine: "我的",
     claim: "领取电池",
     swap: "换电信息",
@@ -338,15 +366,76 @@ function render() {
     returnOne: "退回一块",
     returnPkg: "归还电池并退租"
   };
-  $("nav").innerHTML = (S.screen === "mine" ? "" : '<button class="back" id="back">‹</button>') + (titles[S.screen] || "");
-  $("tab").style.display = S.screen === "mine" ? "flex" : "none";
-  $("tab").innerHTML = '<button class="on">我的</button><button>订单</button><button>首页</button>';
+  const rooted = S.screen === "home" || S.screen === "orders" || S.screen === "mine";
+  $("nav").innerHTML = (rooted ? "" : '<button class="back" id="back">‹</button>') + (titles[S.screen] || "");
+  $("tab").style.display = rooted ? "flex" : "none";
+  $("tab").innerHTML = ["home", "orders", "mine"].map((id) => {
+    const name = id === "home" ? "首页" : id === "orders" ? "订单" : "我的";
+    return `<button type="button" data-tab="${id}" class="${S.screen === id ? "on" : ""}">${name}</button>`;
+  }).join("");
   $("screen").innerHTML = screens[S.screen]();
-  $("screen").style.paddingBottom = S.screen === "mine" ? "72px" : "16px";
+  $("screen").style.paddingBottom = rooted ? "72px" : "16px";
   bind();
 }
 
 const screens = {
+  home() {
+    const n = S.holds.length;
+    const i = Math.min(S.homeIndex || 0, Math.max(n - 1, 0));
+    S.homeIndex = i;
+    const b = S.holds[i];
+    let card = "";
+    if (!n) {
+      card = `<div class="card"><h2>还没有电池</h2><div class="hold">已持有 0/2</div><div class="meta">领取第一块后，首页才会出现电量。</div><button class="btn" id="claimFirst">领取电池</button></div>`;
+    } else {
+      const tabs = n > 1
+        ? `<div class="segs">${S.holds.map((x, idx) => `<button type="button" class="seg ${idx === i ? "on" : ""}" data-home="${idx}">电池 ${idx + 1}</button>`).join("")}</div>`
+        : "";
+      card = `<div class="card"><div class="hold">${b.soc}%</div><div class="sub">${b.id}</div>${tabs}<div class="meta">已持有 ${holdText()}${n === 1 ? " · 还可以领第二块" : " · 换电时柜子认任意一块"}</div></div>`;
+    }
+    const second = n === 1 && canUseService() ? `<button class="btn ghost" id="claimSecond">领取第二块</button>` : "";
+    const swap = n && canUseService() ? `<button class="btn" id="goSwap">扫码换电</button>` : "";
+    return `
+      <div class="search">搜索位置查找附近换电柜</div>
+      ${card}
+      ${second}
+      ${swap}
+      <div class="panel">
+        <div class="row"><span>附近电柜</span><b>HZ-CAB-018</b></div>
+        <div class="row"><span>可换电池</span><b>48V · 与单电同一套型号校验</b></div>
+      </div>
+      <p class="hint">持有两块时，在电池 1 和电池 2 之间切换。换电仍是一次还一块、取一块。</p>`;
+  },
+  orders() {
+    const seg = S.orderSeg || "swap";
+    const segs = [["swap", "换电订单"], ["buy", "服务购买"], ["back", "退电记录"]]
+      .map(([id, name]) => `<button type="button" class="seg ${seg === id ? "on" : ""}" data-seg="${id}">${name}</button>`).join("");
+    let body = "";
+    if (seg === "swap") {
+      const list = S.swapLedger;
+      body = list.length
+        ? list.map((o) => `<button type="button" class="bat" data-od="${o.id}" style="width:calc(100% - 32px);border:0;text-align:left;cursor:pointer"><div><b>${o.id}</b><em>${o.visit} · 第 ${o.seq} 张 · ${o.status}</em></div><div>还入 ${o.inn}<br>取出 ${o.out}</div></button>`).join("")
+        : `<p class="hint">还没有换电订单。连着换两块时，这里会出现两行，本趟编号相同，各自一张订单一进一出。</p>`;
+      const open = list.find((o) => o.id === S.openOrder);
+      if (open) {
+        body += `<div class="panel"><div class="row"><span>本趟</span><b>${open.visit} · 第 ${open.seq} 张</b></div><div class="row"><span>还入 / 取出</span><b>${open.inn} → ${open.out}</b></div><div class="row"><span>状态</span><b>${open.status}</b></div></div><p class="hint">同一趟的两张订单不合并。到柜次数按本趟编号计。</p>`;
+      }
+    } else if (seg === "buy") {
+      body = `<div class="panel">
+        <div class="row"><span>商品</span><b>48V双电月卡</b></div>
+        <div class="row"><span>套餐类型</span><b>双电池</b></div>
+        <div class="row"><span>持有上限</span><b>2</b></div>
+        <div class="row"><span>服务费</span><b>已支付</b></div>
+        <div class="row"><span>押金</span><b>一笔 · 实付 0</b></div>
+      </div><p class="hint">购买只结清一笔押金。页面没有第二笔押金，次数卡也不能买成双电。</p>`;
+    } else {
+      const list = S.returnLedger;
+      body = list.length
+        ? list.map((r) => `<div class="bat"><div><b>${r.id}</b><em>${r.kind} · ${r.status}</em></div><div>${r.battery}</div></div>`).join("") + `<p class="hint">一块电池一条退电记录。两块都退是两条。退款仍是购买时那一笔押金。</p>`
+        : `<p class="hint">还没有退电记录。退回一块生成一条；退套餐把两块都还完生成两条。</p>`;
+    }
+    return `<div class="segs">${segs}</div>${body}`;
+  },
   mine() {
     const bats = S.holds.map((b) => `<div class="row"><span>登记电池</span><b>${b.id} · ${b.soc}%</b></div>`).join("");
     const second = S.holds.length === 1 && canUseService()
@@ -484,11 +573,23 @@ function bind() {
       render();
       return;
     }
-    S.screen = "mine";
+    S.screen = S.tab || "mine";
     S.dialog = null;
     S.dialogCancel = null;
     render();
   };
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.onclick = () => { S.screen = btn.dataset.tab; S.tab = S.screen; render(); };
+  });
+  document.querySelectorAll("[data-home]").forEach((btn) => {
+    btn.onclick = () => { S.homeIndex = Number(btn.dataset.home); render(); };
+  });
+  document.querySelectorAll("[data-seg]").forEach((btn) => {
+    btn.onclick = () => { S.orderSeg = btn.dataset.seg; S.openOrder = null; render(); };
+  });
+  document.querySelectorAll("[data-od]").forEach((btn) => {
+    btn.onclick = () => { S.openOrder = S.openOrder === btn.dataset.od ? null : btn.dataset.od; render(); };
+  });
   on("claimFirst", startClaim);
   on("claimSecond", () => { S.claimMode = "second"; S.screen = "claim"; render(); });
   on("takeOne", takeOne);
@@ -500,7 +601,7 @@ function bind() {
   on("goSwap", startSwap);
   on("goReturnOne", startReturnOne);
   on("goReturnPkg", askReturnPkg);
-  on("noopOrder", () => toast("服务订单沿用现有列表，本演示不展开"));
+  on("noopOrder", () => { S.orderSeg = "buy"; S.screen = "orders"; S.tab = "orders"; render(); });
   document.querySelectorAll("[data-in]").forEach((btn) => {
     btn.onclick = () => beginCycle(btn.dataset.in);
   });
@@ -517,6 +618,7 @@ function bind() {
   on("outFail", () => {
     const id = S.swap.current.id;
     S.swap.orders.push({ id: S.swap.order, inn: id, out: "—" });
+    S.swapLedger.unshift({ id: S.swap.order, visit: S.swap.visit, seq: S.swap.seq, inn: id, out: "—", status: "出电失败" });
     S.swap.retrieve = id;
     S.swap.pending.unshift(S.swap.current);
     S.swap.current = null;
@@ -597,6 +699,7 @@ function startClaim() {
     toast("退套餐中，不能领电");
     return;
   }
+  if (S.screen === "home" || S.screen === "orders" || S.screen === "mine") S.tab = S.screen;
   S.claimMode = "first";
   S.screen = "claim";
   render();
@@ -616,7 +719,7 @@ function takeOne() {
     S.dialog = `<div class="dialog"><div class="txt"><b>已领到 ${b.id}</b>持有 ${holdText()}。首次领电完成，服务已开始计时。不需要必须再领第二块。</div>
       <div class="acts"><button data-cancel>返回我的</button><button data-ok>再领一块</button></div></div>`;
     S.dialogCancel = () => {
-      S.screen = "mine";
+      S.screen = S.tab || "mine";
       log("首次领电结束。持有 " + holdText() + "，第二块未领。");
       render();
     };
@@ -632,7 +735,7 @@ function takeOne() {
     render();
     return;
   }
-  S.screen = "mine";
+  S.screen = S.tab || "mine";
   toast("已领到 " + b.id + "。有效期不重置，未扣换电次数，押金不变");
   log("又领到 " + b.id + "。持有 " + holdText() + "。有效期不重置，未扣换电次数，押金不变。" + (first ? "" : ""));
 }
@@ -649,6 +752,7 @@ function startSwap() {
     toast(text);
     return;
   }
+  if (S.screen === "home" || S.screen === "orders" || S.screen === "mine") S.tab = S.screen;
   S.swap = {
     visit: "VT" + Date.now().toString().slice(-6),
     opened: S.holds.map((b) => b.id),
@@ -689,6 +793,7 @@ function finishCycle() {
   if (i >= 0) S.holds.splice(i, 1, neu);
   S.swap.returned.push(old.id);
   S.swap.orders.push({ id: S.swap.order, inn: old.id, out: neu.id });
+  S.swapLedger.unshift({ id: S.swap.order, visit: S.swap.visit, seq: S.swap.seq, inn: old.id, out: neu.id, status: "已完成" });
   S.swap.fresh = neu;
   S.swap.current = null;
   S.swap.step = 2;
@@ -707,6 +812,7 @@ function startReturnOne() {
     toast("退套餐进行中，请在退套餐里还电池");
     return;
   }
+  if (S.screen === "home" || S.screen === "orders" || S.screen === "mine") S.tab = S.screen;
   S.screen = "returnOne";
   render();
 }
@@ -715,14 +821,15 @@ function endVisit(reason) {
   const ids = S.swap.orders.map((o) => o.id).join("、") || "无";
   log("本趟 " + S.swap.visit + " 结束，原因：" + reason + "。换电订单 " + S.swap.orders.length + " 张：" + ids + "。持有 " + holdText() + "：" + S.holds.map((b) => b.id).join("、") + "。下一趟按当前登记认电池。");
   S.swap = null;
-  S.screen = "mine";
+  S.screen = S.tab || "mine";
   render();
 }
 
 function giveBack(id) {
   const rec = "RT" + Date.now().toString().slice(-6);
+  S.returnLedger.unshift({ id: rec, battery: id, kind: "退回一块", status: "已还入" });
   S.holds = S.holds.filter((b) => b.id !== id);
-  S.screen = "mine";
+  S.screen = S.tab || "mine";
   log("退电记录 " + rec + "：还入 " + id + "，未取新电池。只生成这一条。持有 " + holdText() + "。服务继续，押金不退。");
   render();
 }
@@ -764,6 +871,7 @@ function pkgBack(id) {
   const rec = "RT" + Date.now().toString().slice(-6);
   S.ret.records = S.ret.records || [];
   S.ret.records.push(rec + " " + id);
+  S.returnLedger.unshift({ id: rec, battery: id, kind: "退套餐", status: "已还入" });
   S.holds = S.holds.filter((b) => b.id !== id);
   S.ret.left = S.ret.left.filter((b) => b.id !== id);
   if (S.ret.left.length) {
@@ -785,7 +893,9 @@ function finishRefund() {
   S.phase = "refund";
   S.holds = [];
   S.ret = null;
-  S.screen = "mine";
+  S.screen = "orders";
+  S.tab = "orders";
+  S.orderSeg = "back";
   const title = S.refundFrom === "overdue" ? "逾期退租，电池已还清。" : S.refundFrom === "due" ? "到期退租，电池已还清。" : "未到期退租，电池已还清。";
   log(records + title + money);
   render();
@@ -798,6 +908,12 @@ function reset(phase, days, holds) {
   S.activated = holds > 0;
   S.holds = [];
   S.seq = 1;
+  S.tab = "mine";
+  S.homeIndex = 0;
+  S.orderSeg = "swap";
+  S.openOrder = null;
+  S.swapLedger = [];
+  S.returnLedger = [];
   S.swap = null;
   S.ret = null;
   S.dialog = null;
