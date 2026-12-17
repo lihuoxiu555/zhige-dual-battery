@@ -47,4 +47,5 @@
 | 现网小程序 | `Quhuandian-Mini-Wx`（appid wxd13796c5e9747808） |
 | 现网服务 | `Lttsystem` |
 | 演示 | `一人双电/prototype` · `python3 -m http.server 8781` |
+| 本地文档 | `cd 一人双电 && python3 serve.py` · http://127.0.0.1:8784/view.html?f=docs/PRD.md |
 | SQL | `Lttsystem/electricity/src/main/resources/sql/dual_battery.sql`（未上线前不要发带新字段的服务） |

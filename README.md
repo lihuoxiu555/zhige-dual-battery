@@ -5,13 +5,16 @@
 ## 演示 / 快速开始
 
 ```bash
-cd 一人双电/prototype
-python3 -m http.server 8781
+cd 一人双电
+python3 serve.py
+# 文档入口 http://127.0.0.1:8784/
+# PRD     http://127.0.0.1:8784/view.html?f=docs/PRD.md
+# 骑手演示另开：cd prototype && python3 -m http.server 8781
 ```
 
 | | 地址 |
 |---|---|
-| **本地** | 骑手 http://127.0.0.1:8781/index.html · 管理后台 http://127.0.0.1:8781/admin.html |
+| **本地** | 文档 http://127.0.0.1:8784/view.html?f=docs/PRD.md · 骑手 http://127.0.0.1:8781/index.html · 管理后台 http://127.0.0.1:8781/admin.html |
 | **在线** | 骑手 https://lihuoxiu555.github.io/zhige-dual-battery/prototype/index.html · 管理后台 https://lihuoxiu555.github.io/zhige-dual-battery/prototype/admin.html |
 | **项目** | https://github.com/lihuoxiu555/zhige-dual-battery |
 
