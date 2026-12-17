@@ -9,6 +9,7 @@
     main { max-width: 640px; margin: 48px auto; padding: 0 20px 48px; }
     h1 { font-size: 28px; margin: 0 0 8px; }
     p { color: #5c6570; line-height: 1.6; }
+    h2 { font-size: 13px; color: #8a9199; margin: 28px 0 8px; font-weight: 600; }
     a.card { display: block; background: #fff; border-radius: 12px; padding: 16px 18px; margin: 12px 0; text-decoration: none; color: inherit; }
     a.card b { display: block; margin-bottom: 4px; }
     a.card span { color: #5c6570; font-size: 14px; }
@@ -19,12 +20,20 @@
 <body>
   <main>
     <h1>一人双电</h1>
-    <p>双电池套餐的产品文档、骑手操作演示，以及换电管理后台里要跟着改的页面。</p>
-    <a class="card primary" href="prototype/index.html"><b>骑手操作演示</b><span>领取、换电、退回一块、三种退套餐</span></a>
+    <p>口径 PRD V1.6。开发从文档入口进。演示按骑手 / 后台打开。</p>
+    <h2>演示</h2>
+    <a class="card primary" href="prototype/index.html"><b>骑手操作演示</b><span>领取、换电、退回一块、退套餐、冻结、升级</span></a>
     <a class="card primary" href="prototype/admin.html"><b>管理后台演示</b><span>商品、订单、协议、凭证、换电、归属、退还、统计</span></a>
-    <a class="card" href="https://github.com/lihuoxiu555/zhige-dual-battery/blob/main/docs/PRD.md"><b>PRD</b><span>docs/PRD.md</span></a>
-    <a class="card" href="https://github.com/lihuoxiu555/zhige-dual-battery/blob/main/acceptance-criteria.md"><b>验收标准</b><span>acceptance-criteria.md</span></a>
-    <a class="card" href="https://github.com/lihuoxiu555/zhige-dual-battery/blob/main/decisions/decision-005.md"><b>决策卡片</b><span>decisions/decision-005.md</span></a>
+    <a class="card" href="prototype/guide.html"><b>讲解顺序</b><span>prototype/guide.html</span></a>
+    <h2>产品文档（开发入口）</h2>
+    <a class="card" href="docs/README.md"><b>文档包入口</b><span>docs/README.md · 怎么读、决策索引</span></a>
+    <a class="card" href="docs/PRD.md"><b>PRD V1.6</b><span>docs/PRD.md</span></a>
+    <a class="card" href="docs/开发交付.md"><b>开发交付</b><span>模块影响、处理方案、缺口顺序</span></a>
+    <a class="card" href="docs/页面字段.md"><b>页面字段</b><span>字段、枚举、空态、错误态、权限</span></a>
+    <a class="card" href="docs/开发设定.md"><b>开发设定</b><span>表字段、本趟、退电、动作覆盖</span></a>
+    <a class="card" href="acceptance-criteria.md"><b>验收标准 1–72</b><span>acceptance-criteria.md</span></a>
+    <a class="card" href="decisions/decision-010.md"><b>决策 010 冻结还清</b><span>decisions/</span></a>
+    <a class="card" href="decisions/decision-011.md"><b>决策 011 升级差价</b><span>decisions/</span></a>
   </main>
 </body>
 </html>
