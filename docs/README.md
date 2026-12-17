@@ -25,7 +25,7 @@
 | [页面字段.md](./页面字段.md) | 每个页面的字段、枚举、空态、错误态、权限 |
 | [开发交付.md](./开发交付.md) | 模块影响、处理方案、缺口优先级、DDL、联调 |
 | [../acceptance-criteria.md](../acceptance-criteria.md) | 验收条目，可直接当测试用例 |
-| [../decisions/](../decisions/) | 005–015 已拍板，不要重开 |
+| [../decisions/](../decisions/) | 005–016 已拍板，不要重开 |
 | [../prototype/](../prototype/) | 可点演示。讲解 [guide.html](../prototype/guide.html) |
 
 ## 已拍板决策（不要重开）
@@ -43,6 +43,7 @@
 | 013 | 退还第一块后停在退电页：可继续退还并退套餐，或降级 |
 | 014 | 冻结与退租共用退电：设置 → 退租 → 申请退款 → 退电页；双电标明已退 n/2 |
 | 015 | 降级退套餐差价；双电押金高于单电时再退多余押金 |
+| 016 | 演示 4 条：买双电（含后续使用）、升级、非白名单、冻结。其余状态只留深链 |
 
 ## 仓库与演示
 
@@ -50,6 +51,6 @@
 |---|---|
 | 现网小程序 | `Quhuandian-Mini-Wx`（appid wxd13796c5e9747808） |
 | 现网服务 | `Lttsystem` |
-| 演示 | `一人双电/prototype` · `python3 -m http.server 8781` |
+| 演示 | `一人双电/prototype` · `python3 -m http.server 8781`。芯片 4 条，见决策 016 |
 | 本地文档 | `cd 一人双电 && python3 serve.py` · http://127.0.0.1:8784/view.html?f=docs/PRD.md |
 | SQL | `Lttsystem/electricity/src/main/resources/sql/dual_battery.sql`（未上线前不要发带新字段的服务） |

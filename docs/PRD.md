@@ -7,7 +7,7 @@
 > 适用：智格换电。单电池套餐保持现行逻辑；双电池套餐按本文执行。  
 > 文档包：`README.md`（入口）· `开发交付.md`（模块与缺口）· `页面字段.md`（页面口径）· `开发设定.md`（字段与代码覆盖）  
 > 验收标准：`../acceptance-criteria.md`  
-> 决策：`../decisions/decision-005.md` 至 `../decisions/decision-015.md`
+> 决策：`../decisions/decision-005.md` 至 `../decisions/decision-016.md`
 
 ## 1. 结论
 

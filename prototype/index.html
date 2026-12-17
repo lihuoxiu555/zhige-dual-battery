@@ -791,19 +791,13 @@ const FACTORY = {
   "d-returning": () => pack({ label: "双电已退还剩1块", phone: "177****2004", wl: true, kind: "dual", days: 18, bats: ["BAT-1698800743725199"], returned: ["BAT-1692234297127477"], sku: "60V双电池换电月卡", serviceNo: "SA20261128154500" }),
   "d-refund": () => pack({ label: "双电待退款0/2", phone: "177****2005", wl: true, kind: "dual", refundWait: true, days: 18, bats: [], returned: ["BAT-1692234297127477", "BAT-1698800743725199"], sku: "60V双电池换电月卡", serviceNo: "SA20261125090011" }),
   frozen: () => pack({ label: "单电冻结", phone: "177****3001", wl: true, kind: "single", frozen: true, days: 12, freezeDays: 12, remainFreezeDays: 5, freezeCount: 1, sku: "60V换电月卡", serviceNo: "SA20261110101010" }),
-  "d-frozen": () => pack({ label: "双电冻结须先退电", phone: "177****3002", wl: true, kind: "dual", days: 12, remainFreezeDays: 30, freezeCount: 1, sku: "60V双电池换电月卡", serviceNo: "SA20261118181818", bats: ["BAT-1692234297127477", "BAT-1698800743725199"] }),
-  "d-overdue": () => pack({ label: "双电逾期", phone: "177****4001", wl: true, kind: "dual", days: 0, overdue: 3, bats: ["BAT-1692234297127477"], sku: "60V双电池换电月卡", serviceNo: "SA20261020111111", validEnd: "2026-12-14" })
+  "d-frozen": () => pack({ label: "双电冻结须先退电", phone: "177****3002", wl: true, kind: "dual", days: 12, remainFreezeDays: 30, freezeCount: 1, sku: "60V双电池换电月卡", serviceNo: "SA20261118181818", bats: ["BAT-1692234297127477", "BAT-1698800743725199"] })
 };
 const PATHS = [
   ["s1", "第一种 · 白名单买双电领取"],
   ["s2", "第二种 · 单电升级双电"],
-  ["s-empty", "第三种 · 单电待激活升级"],
-  ["s-off", "第四种 · 单电非白名单"],
-  ["d-one", "第五种 · 双电1/2扫码选择"],
-  ["d-two", "第六种 · 双电2/2换电退回"],
-  ["d-returning", "第七种 · 退电中1/2"],
-  ["d-frozen", "第八种 · 冻结须先退电"],
-  ["d-overdue", "第九种 · 双电逾期"]
+  ["s-off", "第三种 · 单电非白名单"],
+  ["d-frozen", "第四种 · 冻结须先退电"]
 ];
 const USERS = {};
 Object.keys(FACTORY).forEach((id) => { USERS[id] = FACTORY[id](); });
@@ -1021,15 +1015,23 @@ function diffCopy() {
   if (u.kind === "dual" && u.pending) return "双电待激活 0/2：可展示领取。没有升级条。";
   if (u.kind === "dual" && u.refundWait) return "双电待退款 0/2：电池已还清后才退租。待商家确认退款。押金仍是购买时那一笔。";
   if (u.kind === "dual" && hold() === 0) return "双电 0/2：可领取，或去设置退租。";
-  if (u.kind === "dual" && hold() === 1) return "双电 1/2：退电页已退 1/2。可继续退最后一块并退套餐，或持有一块降级。也可再领第二块。";
-  if (u.kind === "dual" && hold() === 2) return "双电 2/2：设置 → 退租 → 申请退款 → 退电页。换电不预选。";
+  if (u.kind === "dual" && hold() === 1 && returnedCount()) return "双电已退 1/2：可继续退最后一块并退套餐，或持有一块降级。也可再领第二块。";
+  if (u.kind === "dual" && hold() === 1) return "双电 1/2：扫一扫领取第二块或换电。领满后为 2/2，换电不预选。退电走设置 → 退租。从第一种买完双电也能走到这里。";
+  if (u.kind === "dual" && hold() === 2) return "双电 2/2：首页同时列出两块。换电不预选。设置 → 退租 → 申请退款 → 退电页。还完第一块仍停在退电页，可继续退或降级。";
   return "双电 0/2 已生效：可再领取，服务钟已走。";
+}
+
+function pathOn(id) {
+  const u = S.user;
+  if (id === "s1") return u === "s1" || u === "d-one" || u === "d-two" || u === "d-returning" || u === "d-zero" || u === "d-refund";
+  if (id === "s2") return u === "s2" || u === "s-empty" || u === "s-held";
+  return u === id;
 }
 
 function render() {
   document.querySelectorAll("#phone .mask, #phone .toast").forEach((n) => n.remove());
   const titles = { home: "首页", orders: "订单", income: "收入", mine: "我的", buy: (U().kind === "none" ? "换电套餐" : "续费服务"), swap: "换电", progress: "完成进度", claim: "领取电池", bats: "我的电池", returnCab: "退电", returnList: "退电", returnHub: "退租", refundList: "申请退款", refundConfirm: "申请退款", freeze: "服务冻结", stations: "首页", station: "首页", siteDetail: "站点详情", scanning: "扫一扫", settings: "设置" };
-  $("paths").innerHTML = PATHS.map(([id, name]) => `<button type="button" class="chip ${S.user===id?"on":""}" data-path="${id}">${name}</button>`).join("");
+  $("paths").innerHTML = PATHS.map(([id, name]) => `<button type="button" class="chip ${pathOn(id)?"on":""}" data-path="${id}">${name}</button>`).join("");
   const rooted = ["home", "orders", "income", "mine", "stations"].includes(S.screen);
   $("nav").style.display = "flex";
   $("nav").innerHTML = (rooted ? "" : '<button class="back" id="back">‹</button>') + '<span class="nav-title">' + (titles[S.screen] || "") + '</span>' + '<span class="dots">•••</span>';
