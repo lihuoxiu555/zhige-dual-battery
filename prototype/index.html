@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>一人双电 · 用户类型对照演示</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   :root {
     --blue: #3B98F7;
@@ -56,6 +57,8 @@
     font-size: 13px;
     font-weight: 600;
     background: #fff;
+    position: relative;
+    z-index: 6;
   }
   .nav {
     height: 44px;
@@ -63,6 +66,7 @@
     align-items: center;
     justify-content: center;
     position: relative;
+    z-index: 6;
     font-size: 17px;
     font-weight: 600;
     background: #fff;
@@ -76,13 +80,17 @@
   }
   .nav .back { left: 10px; font-size: 22px; }
   .nav .dots { right: 12px; font-size: 18px; opacity: .5; }
-  .screen { flex: 1; overflow: auto; background: var(--page); }
+  .screen { flex: 1; overflow: auto; background: var(--page); position: relative; z-index: 1; }
+  .screen.map-clear { background: transparent; overflow: hidden; }
+  .nav-title { pointer-events: none; }
   .tab {
     height: 56px;
     background: #fff;
     border-top: 1px solid #f0f0f0;
     display: flex;
     padding-bottom: 4px;
+    position: relative;
+    z-index: 5;
   }
   .tab button {
     flex: 1;
@@ -111,9 +119,7 @@
   }
   .avatar {
     width: 60px; height: 60px; border-radius: 50%;
-    background: #dbe7ff;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 28px; flex: none;
+    object-fit: cover; flex: none;
   }
   .user-main { flex: 1; min-width: 0; margin-left: 10px; }
   .user-phone { font-size: 18px; font-weight: 700; color: #101633; }
@@ -126,7 +132,7 @@
     border-radius: 4px;
     padding: 1px 7px;
   }
-  .gear { width: 20px; opacity: .55; }
+  .gear { width: 20px; opacity: .55; border: 0; background: none; font-size: 18px; cursor: pointer; }
   .svc-card {
     margin: 0 15px 10px;
     height: 150px;
@@ -200,57 +206,249 @@
     width: 28px; height: 28px; margin: 0 auto 6px;
     border-radius: 8px; line-height: 28px; font-size: 16px;
   }
-  .home-map { height: 100%; background: #dce8d4; position: relative; }
+  .icons img.ico-img {
+    width: 28px; height: 28px; margin: 0 auto 6px; display: block; object-fit: contain;
+  }
+  .home-map { height: 100%; background: transparent; position: relative; overflow: hidden; }
+  .map-layer {
+    position: absolute; left: 0; width: 100%; top: 88px; bottom: 0;
+    z-index: 0; display: none; overflow: hidden; background: #c5d4e4;
+  }
+  .map-layer.show { display: block; }
+  .map-layer.on-tab { bottom: 56px; }
+  #mapTiles, #mapTiles .leaflet-container {
+    width: 100% !important; height: 100% !important;
+    background: #c5d4e4;
+  }
+  .map-layer .leaflet-control-container { display: none; }
+  .map-me {
+    position: absolute; left: 50%; top: 48%; width: 16px; height: 16px;
+    margin: -8px 0 0 -8px; border-radius: 50%;
+    background: #3B98F7; border: 3px solid #fff;
+    box-shadow: 0 0 0 10px rgba(59,152,247,.22);
+    z-index: 2; pointer-events: none;
+  }
+  .map-pin {
+    position: absolute; left: 50%; top: 48%; transform: translate(-50%, -42px);
+    z-index: 2; pointer-events: none; text-align: center; white-space: nowrap;
+  }
+  .map-pin span {
+    display: inline-block; padding: 4px 8px; background: #fff; border-radius: 4px;
+    font-size: 11px; font-weight: 600; color: #0A112D;
+    box-shadow: 0 2px 8px rgba(0,0,0,.16);
+  }
   .search {
     position: absolute; left: 15px; right: 15px; top: 10px;
-    height: 44px; background: #fff; border-radius: 8px;
-    display: flex; align-items: center; padding: 0 12px; font-size: 14px; color: #999;
-    z-index: 2;
+    height: 44px; background: #fff; border-radius: 4px;
+    display: flex; align-items: center; z-index: 2;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
   }
-  .widgets {
-    position: absolute; right: 8px; top: 64px; z-index: 2;
-    display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  .search img { width: 24px; height: 24px; margin: 0 10px; border-radius: 50%; }
+  .search span { flex: 1; border-left: 1px solid #f1f1f1; padding-left: 10px; font-size: 14px; color: #333; }
+  .header-stack {
+    position: absolute; right: 8px; top: 62px; z-index: 3;
+    width: auto; pointer-events: none;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
   }
-  .widget {
-    background: #fff; border-radius: 12px; padding: 8px 10px;
-    box-shadow: 0 4px 12px rgba(0,0,0,.12); min-width: 72px; text-align: center;
-    cursor: pointer;
+  .power-row { display: flex; gap: 4px; pointer-events: auto; }
+  .power-box { display: flex; flex-direction: column; align-items: center; padding: 0; cursor: pointer; background: transparent; }
+  .power-main { position: relative; width: 50px; height: 95px; }
+  .power-main img { width: 100%; height: 100%; display: block; object-fit: contain; }
+  .power-soc {
+    position: absolute; left: 50%; top: 53%; transform: translate(-50%,-50%);
+    font-weight: 700; font-size: 12px; color: #0a112d;
   }
-  .widget .soc { font-size: 16px; font-weight: 700; color: #4cd964; }
-  .widget .lab { font-size: 10px; color: #888; }
-  .bat-card {
-    position: absolute; left: 15px; right: 15px; top: 64px; z-index: 3;
-    background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 8px 20px rgba(0,0,0,.12);
+  .power-lab { max-width: 56px; font-size: 9px; color: #0a112d; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bat-detail { align-self: stretch; width: calc(100% - 11px); }
+  .bat-body {
+    position: relative; padding: 12px; border-radius: 12px;
+    background: linear-gradient(180deg, #f7faff 0%, #eef4ff 100%);
+    box-shadow: 0 4px 12px rgba(10,17,45,.1);
   }
-  .bat-item { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f2f2f2; }
-  .bat-item:last-child { border-bottom: 0; }
+  .bat-close {
+    position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0;
+    border-radius: 50%; background: rgba(59,152,247,.12); color: #3B98F7; font-size: 18px; cursor: pointer;
+  }
+  .dual-list { display: flex; flex-direction: column; gap: 10px; padding-right: 40px; }
+  .dual-item { display: flex; gap: 8px; }
+  .soc-ring {
+    width: 60px; height: 60px; border-radius: 50%; flex: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .soc-inner {
+    width: 48px; height: 48px; border-radius: 50%; background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: #4cd964;
+  }
+  .bat-info { flex: 1; min-width: 0; padding-top: 2px; }
+  .bat-row { display: flex; margin-bottom: 4px; font-size: 11px; }
+  .bat-row i { width: 66px; color: #999; font-style: normal; flex: none; }
+  .bat-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #d5e0f2; }
+  .plan-days { font-size: 22px; font-weight: 700; color: #ff8a00; }
+  .plan-sub { display: block; margin-top: 2px; font-size: 11px; color: #777; }
+  .renew-chip { min-width: 84px; height: 36px; border: 0; border-radius: 6px; background: #3B98F7; color: #fff; font-size: 13px; font-weight: 600; }
+  .as { background: #f2f2f2; min-height: 100%; padding-bottom: 64px; }
+  .as-sec { margin: 10px 0 0 10px; height: 30px; line-height: 35px; font-weight: 700; font-size: 14px; }
+  .as-row {
+    display: flex; align-items: center; height: 44px; background: #fff;
+    margin-top: 5px; border-bottom: 1px solid #e6e6e6; padding: 0 10px; width: 100%;
+    border-left: 0; border-right: 0; border-top: 0; font: inherit; text-align: left; cursor: pointer;
+  }
+  .as-row span { flex: 1; font-size: 14px; color: #333; }
+  .as-row em { font-style: normal; color: #999; font-size: 13px; margin-right: 6px; }
+  .as-row i { color: #ccc; font-style: normal; }
+  .as-exit {
+    position: absolute; left: 36px; right: 36px; bottom: 16px; height: 46px;
+    background: #3B98F7; color: #fff; border: 0; border-radius: 5px; font-size: 16px;
+  }
+  .hub { background: #f2f2f2; min-height: 100%; padding: 12px 15px 28px; }
+  .hub-tip { margin: 0 0 12px; font-size: 13px; color: #666; line-height: 1.6; }
+  .hub-card {
+    background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 10px;
+    border: 0; width: 100%; text-align: left; font: inherit; cursor: pointer;
+  }
+  .hub-card h3 { margin: 0 0 6px; font-size: 16px; color: #0A112D; }
+  .hub-card p { margin: 0; color: #666; font-size: 13px; line-height: 1.55; }
+  .hub-card em { font-style: normal; color: #3B98F7; font-weight: 600; }
   .scan {
-    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
     width: 150px; height: 50px; border: 0; border-radius: 28px;
-    background: var(--blue); color: #fff; font-size: 16px; cursor: pointer; z-index: 2;
+    background: #3B98F7; color: #fff; font-size: 18px; cursor: pointer; z-index: 2;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
   }
-  .buy-head { padding: 16px 16px 8px; font-size: 20px; font-weight: 700; color: var(--blue); }
-  .model-chip {
-    display: inline-block; margin: 0 16px 12px; background: var(--blue); color: #fff;
-    border-radius: 16px; padding: 6px 12px; font-size: 13px;
+  .scan img { width: 20px; height: 19px; }
+  .rb-page { min-height: 100%; background: #f2f2f2; padding-bottom: 24px; }
+  .rb-row {
+    background: #fff; border-bottom: 1px solid #F1F1F1;
+    display: flex; align-items: center; padding: 8px 0; cursor: pointer;
   }
-  .cycle {
-    margin: 0 16px 10px; background: #fff; border-radius: 12px; padding: 14px 12px;
-    display: flex; align-items: center; gap: 8px; border: 1.5px solid transparent; cursor: pointer;
+  .rb-row.off { opacity: .55; cursor: default; }
+  .rb-radio {
+    width: 22px; height: 112px; margin: 0 12px; flex: none;
+    display: flex; align-items: center; justify-content: center;
   }
-  .cycle.on { border-color: var(--blue); }
-  .give { background: #e8f3ff; color: var(--blue); font-size: 11px; border-radius: 4px; padding: 1px 6px; }
-  .buy-foot {
-    position: sticky; bottom: 0; background: #fff; padding: 10px 16px 16px;
-    display: flex; align-items: center; justify-content: space-between;
-    box-shadow: 0 -4px 12px rgba(0,0,0,.06);
+  .rb-dot {
+    width: 16px; height: 16px; border-radius: 50%; border: 1px solid #c8c8c8; box-sizing: border-box;
   }
-  .price { color: #f59a23; font-size: 22px; font-weight: 700; }
-  .price small { font-size: 12px; color: #999; font-weight: 400; margin-left: 6px; }
-  .pay {
-    background: var(--blue); color: #fff; border: 0; border-radius: 22px;
-    height: 40px; padding: 0 18px; font-size: 15px; cursor: pointer;
+  .rb-dot.on { border: 5px solid #3B98F7; }
+  .rb-dot.dis { background: #eee; border-color: #ddd; }
+  .rb-lines { flex: 1; min-width: 0; padding: 8px 0; }
+  .rb-lines .line { height: 24px; line-height: 24px; font-size: 14px; color: #333; }
+  .rb-confirm {
+    margin: 15px 37px; height: 45px; line-height: 45px; text-align: center;
+    background: #3B98F7; border-radius: 22px; color: #fff; border: 0; width: calc(100% - 74px);
+    font-size: 16px; cursor: pointer;
   }
+  .rb-empty { position: relative; min-height: 360px; }
+  .rb-empty img { width: 102px; height: 95px; display: block; margin: 80px auto 0; }
+  .rb-empty span { display: block; margin-top: 12px; text-align: center; color: #777; font-size: 14px; }
+  .rb-banner {
+    margin: 8px 10px 0; background: #fff; border-radius: 8px; padding: 10px 12px;
+    font-size: 13px; color: #333; line-height: 1.55;
+  }
+  .rb-banner em { font-style: normal; color: #3B98F7; font-weight: 600; }
+  .rf-page { background: #F6F6F6; min-height: 100%; padding: 10px 0 28px; }
+  .rf-item { background: #fff; margin: 0 10px 10px; border-radius: 10px; padding: 10px; }
+  .rf-head { display: flex; justify-content: space-between; align-items: center; color: rgba(85,85,85,.8); font-size: 13px; }
+  .rf-title { font-size: 18px; padding: 10px 0 8px; color: rgba(0,0,0,.8); }
+  .rf-detail { display: flex; font-size: 14px; padding-bottom: 10px; color: rgba(0,0,0,.8); }
+  .rf-detail > div { flex: 1; }
+  .rf-btns { display: flex; justify-content: flex-end; }
+  .rf-btns button {
+    background: #40B880; color: #fff; border: 0; border-radius: 20px;
+    height: 32px; padding: 0 14px; font-size: 13px; cursor: pointer;
+  }
+  .rfc { background: #fff; min-height: 100%; padding-bottom: 80px; }
+  .rfc .t { padding: 14px 16px 6px; font-size: 15px; font-weight: 600; }
+  .rfc .cell { display: flex; justify-content: space-between; padding: 8px 16px; font-size: 14px; }
+  .rfc .cell span { color: #888; }
+  .rfc .note { padding: 4px 16px 12px; font-size: 12px; color: #888; line-height: 1.5; }
+  .rfc-btn {
+    position: absolute; left: 16px; right: 16px; bottom: 16px;
+  }
+  .rfc-btn button {
+    width: 100%; height: 44px; background: #40B880; color: #fff; border: 0; border-radius: 8px; font-size: 16px;
+  }
+  .fz { background: #f6f6f6; min-height: 100%; padding: 15px; }
+  .fz-box1 { background: #fff; padding: 10px; margin-bottom: 1px; }
+  .fz-box2 { background: #fff; padding: 10px; margin-bottom: 15px; }
+  .fz-top { display: flex; justify-content: space-between; align-items: center; }
+  .fz-tag { display: inline-block; background: #1989fa; color: #fff; border-radius: 4px; padding: 3px 8px; font-size: 12px; }
+  .fz-tag.grey { background: #7F7F7F; }
+  .fz-mid { margin: 8px 10% 8px; text-align: center; }
+  .fz-type { text-align: left; margin-left: -20%; font-size: 14px; color: #333; }
+  .fz-days { font-size: 36px; font-weight: 700; }
+  .fz-bat { color: #aaa; font-size: 13px; margin-top: 6px; }
+  .fz-frozen { text-align: center; font-size: 13px; color: #666; margin-top: 4px; }
+  .fz-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #333; }
+  .fz-btn {
+    width: 100%; height: 44px; border: 0; border-radius: 2px; color: #fff; font-size: 16px; cursor: pointer;
+  }
+  .fz-btn.off { background: #aaa; }
+  .fz-know { margin: 10px 0 8px; font-size: 20px; }
+  .fz-rules { font-size: 13px; color: #333; line-height: 1.7; }
+  .fz-rules p { margin: 0 0 8px; }
+  .buy-page { min-height: 100%; background: #fff; padding-bottom: 88px; }
+  .buy-tab { padding: 10px 20px 0; font-size: 18px; color: #1677FF; font-weight: 600; }
+  .radio-panel { padding: 12px 16px; }
+  .radio-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 8px;
+    background: #f2f2f2; border-radius: 8px;
+  }
+  .radio-item {
+    border: 1px solid #e0e0e0; background: rgba(255,255,255,.6);
+    border-radius: 6px; padding: 8px 12px; font-size: 14px; color: #666; cursor: pointer;
+  }
+  .radio-item.on { color: #1677FF; font-weight: 600; background: #fff; border-color: #1677FF; }
+  .renew-svc {
+    margin-top: 8px; width: 100%; padding: 8px 10px; background: #fff; border: 1px solid #1677FF;
+    border-radius: 6px; display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; color: #1677FF;
+  }
+  .renew-svc em { font-style: normal; color: #666; }
+  .svc-head {
+    margin: 8px 16px 0; padding: 11px 0 9px;
+    background: linear-gradient(180deg, #dceefb 0%, #edf6fd 50%, #fff 100%);
+    border-radius: 12px 12px 0 0;
+  }
+  .svc-head span {
+    display: inline-block; margin-left: 12px; font-size: 17px; font-weight: 700;
+    padding: 6px 16px; background: rgba(114,198,247,.35); border-radius: 20px;
+  }
+  .service-card {
+    margin: 10px 16px 0; width: calc(100% - 32px); text-align: left; font: inherit; color: inherit;
+    display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px;
+    min-height: 70px; padding: 14px 12px; background: #fff; border: 1.5px solid #f0f0f0;
+    border-radius: 8px; cursor: pointer;
+  }
+  .service-card.on { border-color: #1677FF; }
+  .sc-days { font-size: 16px; font-weight: 600; }
+  .give {
+    margin-left: 6px; padding: 0 5px; border: 1px solid #40b880; color: #40b880;
+    border-radius: 5px; font-size: 11px;
+  }
+  .sc-desc { font-size: 12px; color: #72c6f7; }
+  .sc-dayp { font-size: 13px; color: #72c6f7; }
+  .sc-price { font-size: 16px; font-weight: 600; }
+  .sc-dot {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid #ccc; margin-left: 6px;
+  }
+  .service-card.on .sc-dot { border-color: #1677FF; background: radial-gradient(circle, #1677FF 45%, #fff 48%); }
+  .pay-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    background: #fff; border-top: 1px solid #f2f2f2; height: 56px;
+    display: flex; align-items: center; padding: 0 12px 0 20px;
+  }
+  .money { color: #f59a23; font-size: 22px; font-weight: 600; line-height: 1; }
+  .money small { font-size: 14px; }
+  .prefer { display: inline-block; margin-left: 8px; padding: 0 4px; height: 18px; line-height: 16px;
+    color: #f59a23; border: 1px solid #f59a23; border-radius: 3px; font-size: 10px; vertical-align: 3px; }
+  .deposit-tip { margin-top: 4px; font-size: 10px; color: #999; }
+  .detail-btn { margin-left: auto; margin-right: 10px; color: #f59a23; font-size: 14px; background: none; border: 0; }
+  .submit-btn {
+    min-width: 96px; height: 36px; border: 0; border-radius: 18px;
+    background: #1677FF; color: #fff; font-size: 15px; cursor: pointer;
+  }
+  .pay { display: none; }
   .confirm { padding: 12px 16px; }
   .confirm .box { background: #fff; border-radius: 12px; padding: 14px; }
   .row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f2f2f2; font-size: 14px; }
@@ -284,20 +482,67 @@
   .dialog {
     width: 280px; background: #fff; border-radius: 12px; text-align: center; overflow: hidden;
   }
+  .dialog.wide { width: 318px; text-align: left; max-height: 78%; overflow: auto; }
   .dialog .txt { padding: 22px 16px 16px; font-size: 14px; line-height: 1.6; }
+  .dialog.wide .txt { padding: 14px 12px 8px; }
   .dialog .txt b { display: block; font-size: 16px; margin-bottom: 8px; }
   .dialog .txt p { margin: 0 0 6px; }
-  .dialog .acts { display: flex; border-top: 1px solid #eee; }
+  .dialog .acts { display: flex; border-top: 1px solid #eee; align-items: stretch; }
   .dialog .acts button {
-    flex: 1; height: 46px; border: 0; background: #fff; font-size: 16px; cursor: pointer;
+    flex: 1; min-height: 46px; border: 0; background: #fff; font-size: 14px; cursor: pointer;
+    padding: 8px 6px; line-height: 1.3; white-space: normal;
   }
   .dialog .acts button + button { border-left: 1px solid #eee; color: #5586ff; }
+  .up-now {
+    margin: 0 0 8px; padding: 8px 10px; background: #f7f8fa; border-radius: 8px; font-size: 11px; color: #555; line-height: 1.45;
+  }
+  .up-now em { font-style: normal; color: #999; }
+  .up-now strong { color: #0A112D; font-weight: 600; }
+  .cmp { width: 100%; border-collapse: collapse; font-size: 12px; margin: 2px 0 6px; }
+  .cmp th, .cmp td { padding: 5px 3px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+  .cmp th { color: #999; font-weight: 500; font-size: 11px; }
+  .cmp td:nth-child(1) { color: #888; width: 58px; }
+  .cmp td:nth-child(2), .cmp td:nth-child(4) { color: #0A112D; }
+  .cmp .arr { width: 22px; text-align: center; color: #3B98F7; font-weight: 700; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px;
+    border-radius: 10px; font-size: 11px; font-weight: 600;
+  }
+  .pill.s { background: #eef3f8; color: #5a6a7a; }
+  .pill.d { background: #e8f3ff; color: #3B98F7; }
+  .up-pay {
+    margin: 8px 0 0; padding: 10px 12px; background: #fff7e8; border-radius: 8px;
+    display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .up-pay span { font-size: 12px; color: #795640; }
+  .up-pay b { font-size: 20px; color: #d4380d; }
+  .up-fm { margin: 6px 0 0; font-size: 11px; color: #999; line-height: 1.4; }
+  .wx { text-align: center; }
+  .wx .wx-mark { margin: 4px 0 8px; font-size: 13px; color: #07c160; font-weight: 600; }
+  .wx .wx-amt { font-size: 32px; font-weight: 700; color: #111; letter-spacing: -1px; }
+  .wx .wx-sub { margin-top: 8px; font-size: 12px; color: #888; }
+  .claim-tip {
+    position: absolute; left: 18%; right: 18%; bottom: 78px; z-index: 4;
+    text-align: center; cursor: pointer; filter: drop-shadow(1px 2px 8px rgba(0,0,0,.22));
+  }
+  .claim-tip-info {
+    background: #fff; border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #333; line-height: 1.45;
+  }
+  .claim-tip-arrow {
+    width: 0; height: 0; margin: -1px auto 0;
+    border: 8px solid #fff; border-bottom-color: transparent; border-left-color: transparent; border-right-color: transparent;
+  }
   .toast {
     position: absolute; left: 48px; right: 48px; top: 46%;
     background: rgba(0,0,0,.78); color: #fff; border-radius: 8px;
     padding: 12px 14px; text-align: center; font-size: 14px; z-index: 9;
   }
   .side { width: 340px; color: #e8eaee; }
+  .side .home {
+    display: inline-flex; align-items: center; gap: 4px;
+    color: #8cb4ff; font-size: 13px; text-decoration: none; margin: 0 0 10px;
+  }
+  .side .home:hover { text-decoration: underline; }
   .side h1 { font-size: 20px; margin: 4px 0 8px; color: #fff; }
   .side p { margin: 0 0 12px; color: #b8bec8; font-size: 13px; line-height: 1.65; }
   .side h2 { font-size: 13px; color: #9aa3b2; margin: 16px 0 8px; font-weight: 600; }
@@ -320,6 +565,165 @@
     display: block; width: 100%; margin: 6px 0 0; height: 34px;
     border: 1px solid #4a5160; background: #3a404c; color: #fff; border-radius: 8px; cursor: pointer;
   }
+  .rd-root { position: absolute; inset: 0; z-index: 4; }
+  .rd-mask { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .rd {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 72%;
+    background: #fff; border-radius: 12px 12px 0 0; padding: 0 0 12px;
+    display: flex; flex-direction: column;
+  }
+  .rd-handle { width: 36px; height: 4px; border-radius: 2px; background: #d1d5db; margin: 8px auto 4px; }
+  .rd-title { padding: 4px 16px 10px; font-size: 16px; font-weight: 700; color: #323233; }
+  .rd-scroll { overflow: auto; padding: 0 14px 8px; }
+  .rd-item {
+    display: block; width: 100%; text-align: left; font: inherit; color: inherit; border: 0;
+    margin-bottom: 10px; padding: 12px 10px; border-radius: 8px; background: #e7eeff; cursor: pointer;
+  }
+  .rd-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .rd-name { flex: 1; font-size: 15px; font-weight: 600; color: #323233; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .rd-km { font-size: 12px; color: #969799; }
+  .rd-nav {
+    width: 22px; height: 22px; border-radius: 50%; background: #3B98F7; color: #fff;
+    font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .rd-specs { display: flex; }
+  .rd-spec { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .rd-tag { padding: 3px 9px; border-radius: 4px; font-size: 11px; }
+  .rd-tag.bat { background: #b3e3f8; color: #1f6f98; }
+  .rd-tag.slot { background: #ffd0a8; color: #b65d1a; }
+  .rd-meta { font-size: 12px; color: #323233; }
+  .rd-soc { display: inline-block; background: #ff6b81; color: #fff; border-radius: 3px; padding: 0 4px; font-size: 9px; margin: 0 4px; }
+  .sd {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+    background: #fff; border-radius: 12px 12px 0 0; padding: 12px 16px 16px;
+  }
+  .sd-name { font-size: 18px; font-weight: 700; }
+  .sd-meta { margin-top: 6px; font-size: 13px; color: #888; }
+  .sd-sec { margin-top: 14px; }
+  .sd-sec-h { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; }
+  .sd-sec-h b { font-weight: 600; }
+  .sd-link { color: #3B98F7; background: none; border: 0; font-size: 13px; }
+  .sum { display: flex; background: #f7f8fa; border-radius: 8px; padding: 12px 0; }
+  .sum div { flex: 1; text-align: center; }
+  .sum .n { display: block; font-size: 16px; font-weight: 700; }
+  .sum .l { display: block; margin-top: 4px; font-size: 11px; color: #888; }
+  .sum .v { display: inline-block; padding: 2px 8px; background: #b3e3f8; color: #1f6f98; border-radius: 4px; font-size: 12px; }
+  .sd-acts { display: flex; gap: 10px; margin-top: 14px; }
+  .sd-acts button {
+    flex: 1; height: 40px; border: 0; border-radius: 8px; background: #3B98F7; color: #fff; font-size: 15px; cursor: pointer;
+  }
+  .site-page { background: #f2f2f2; min-height: 100%; }
+  .site-banner { height: 160px; background: #d9e6f2; display: flex; align-items: center; justify-content: center; color: #7a8a99; }
+  .site-card { margin: -20px 12px 12px; background: #fff; border-radius: 12px; padding: 14px; position: relative; }
+  .cab-card { margin: 0 12px 12px; background: #fff; border-radius: 12px; padding: 14px; }
+  .cab-head { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 15px; }
+  .site-foot {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 16px; background: #fff;
+  }
+  .take { padding: 0 15px 20px; background: #f4f4f4; min-height: 100%; }
+  .take-h { padding: 15px 0; }
+  .take-h .row { height: 40px; align-items: center; border: 0; padding: 0; font-size: 16px; }
+  .take-h .row span { color: #666; }
+  .take-h .row b { font-weight: 500; }
+  .take-tip { margin: 0 0 10px; padding: 8px 10px; background: #e8f3ff; color: #1677FF; border-radius: 6px; font-size: 12px; }
+  .take-steps { background: #fff; border-radius: 5px; padding: 0 0 15px; }
+  .take-steps .tt { padding: 15px; border-bottom: 1px solid #eee; margin-bottom: 15px; font-size: 15px; }
+  .tk { display: flex; padding: 0 15px 8px; align-items: flex-start; }
+  .tk .left { display: flex; flex-direction: column; align-items: center; }
+  .circle {
+    width: 20px; height: 20px; border-radius: 10px; border: 1px solid #eee;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .circle.on { border-color: #009FDF; }
+  .circle .d { width: 10px; height: 10px; border-radius: 5px; background: #eee; }
+  .circle.on .d { background: #009FDF; }
+  .tk .ln { width: 2px; height: 40px; background: #eee; margin: 5px 0; }
+  .tk .ln.on { background: #009FDF; }
+  .tk .right { flex: 1; padding-left: 10px; font-size: 15px; }
+  .tk .right .sub { display: flex; justify-content: space-between; }
+  .tk .blue { color: #009FDF; font-size: 14px; }
+  .tk .grey { color: #a4a4a4; font-size: 14px; margin-top: 4px; }
+  .scan-cam {
+    height: 100%; background: #111; color: #fff; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  .scan-box {
+    width: 220px; height: 220px; border: 2px solid #3B98F7; border-radius: 12px; margin-bottom: 16px;
+    box-shadow: 0 0 0 160px rgba(0,0,0,.45);
+  }
+  .fee-panel {
+    position: absolute; left: 0; right: 0; bottom: 56px; z-index: 4;
+    background: #fff; border-radius: 12px 12px 0 0;
+    box-shadow: 0 -6px 20px rgba(0,0,0,.12); padding: 12px 16px 10px;
+  }
+  .fee-panel h4 { margin: 0 0 8px; font-size: 15px; }
+  .fee-panel .fr { display: flex; justify-content: space-between; padding: 7px 0; font-size: 13px; color: #333; }
+  .fee-panel .fr em { font-style: normal; color: #f59a23; }
+  .fee-mask { position: absolute; inset: 0 0 56px; background: rgba(0,0,0,.25); z-index: 3; }
+  .take-ok { text-align: center; padding: 22px 0 8px; color: #40b880; font-size: 18px; font-weight: 700; }
+  .contact-g { margin-top: 10px; background: #fff; border-radius: 8px; padding: 16px; text-align: center; }
+  .contact-g b { display: block; font-size: 15px; margin: 6px 0; }
+  .contact-g p { margin: 0 0 10px; font-size: 12px; color: #888; }
+  .freeze-meta { position: absolute; left: 12px; bottom: 34px; font-size: 11px; color: var(--brown); line-height: 1.4; }
+  .od { background: #fff; margin: 8px 12px; border-radius: 8px; padding: 12px; }
+  .od-h { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+  .od-h em { font-style: normal; color: #1677FF; }
+  .od .row { font-size: 13px; }
+  .svc-card {
+    margin: 0 15px 10px; height: 150px; border-radius: 10px; color: var(--brown);
+    position: relative; overflow: hidden; padding: 10px 12px;
+    background: url("https://resource-zg.obs.cn-east-2.myhuaweicloud.com/quhuandian-image/bg-card-xufei.png") center/cover no-repeat;
+  }
+  .svc-card.empty {
+    color: #2b4a7a;
+    background: url("https://resource-zg.obs.cn-east-2.myhuaweicloud.com/quhuandian-image/bg-card-kaitong.png") center/cover no-repeat;
+  }
+  .sl-page { min-height: 100%; background: #f2f2f2; padding-bottom: 24px; }
+  .sl-loc { margin: 10px 0 0; background: #fff; border-radius: 5px; }
+  .sl-loc .row { height: 45px; align-items: center; padding: 0 13px; font-size: 16px; border-bottom: 1px solid #f5f5f5; }
+  .sl-loc .row span { color: #777; }
+  .sl-card {
+    margin: 16px 12px 0; background: rgba(255,255,255,.82); border-radius: 10px; padding: 16px 14px 18px; position: relative;
+  }
+  .sl-card .ttl { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+  .sl-card .info { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; color: #333; }
+  .sl-card .info em { font-style: normal; color: #555; text-align: right; max-width: 62%; }
+  .sl-card .ico-bat { position: absolute; right: 10px; bottom: 10px; width: 72px; opacity: .12; font-size: 64px; line-height: 1; }
+  .sl-btn {
+    display: block; width: calc(100% - 48px); margin: 16px 24px 0; height: 45px; border: 0; border-radius: 22px;
+    background: #0072F4; color: #fff; font-size: 16px; cursor: pointer;
+  }
+  .sl-btn:disabled { background: #979797; }
+  .sl-note { margin: 10px 24px 0; font-size: 12px; color: #888; text-align: center; }
+  .pg-page { min-height: 100%; background: #f2f2f2; padding: 8px 0 24px; }
+  .pg-page .meta { margin: 0 15px; height: 40px; line-height: 40px; font-size: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pg-box { margin: 12px 15px 0; background: #fff; padding: 8px 0; }
+  .pg-line { height: 30px; line-height: 30px; margin-left: 15px; font-size: 14px; color: #333; display: flex; align-items: center; gap: 8px; }
+  .pg-dot { width: 11px; height: 11px; border-radius: 50%; background: #ccc; flex: none; }
+  .pg-dot.on { background: #3B98F7; }
+  .pg-gap { height: 18px; }
+  .pg-cd { color: #e23; font-size: 14px; }
+  .pg-ok {
+    display: block; width: calc(100% - 48px); margin: 24px 24px 0; height: 45px; border: 0; border-radius: 6px;
+    background: #3B98F7; color: #fff; font-size: 16px; cursor: pointer;
+  }
+  .mb-page { min-height: 100%; background: #f2f2f2; padding-bottom: 24px; }
+  .mb-soc {
+    margin: 16px auto 0; width: 180px; height: 180px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, #6eb6ff, #3B98F7 62%, #2a7ad4);
+    color: #fff; text-align: center; padding-top: 48px; box-sizing: border-box;
+  }
+  .mb-soc .l { font-size: 13px; opacity: .9; }
+  .mb-soc .v { font-size: 36px; font-weight: 700; margin-top: 6px; }
+  .mb-soc .t { font-size: 12px; margin-top: 10px; opacity: .85; }
+  .mb-sw {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    margin: 14px auto 0; width: 128px; height: 36px; border: 0; border-radius: 18px;
+    background: #3B98F7; color: #fff; font-size: 14px; cursor: pointer;
+  }
+  .mb-info { margin: 16px 0 0; background: #fff; }
+  .mb-info .row { padding: 12px 16px; font-size: 14px; border-bottom: 1px solid #f3f3f3; }
+  .mb-tip { margin: 12px 16px; font-size: 12px; color: #888; line-height: 1.7; }
 </style>
 </head>
 <body>
@@ -327,38 +731,108 @@
   <div class="phone"><div class="phone-inner" id="phone">
     <div class="status"><span>17:47</span><span>智格超能- T</span></div>
     <div class="nav" id="nav"></div>
+    <div class="map-layer" id="mapLayer">
+      <div id="mapTiles"></div>
+      <div class="map-me"></div>
+      <div class="map-pin"><span>杭州市人民政府</span></div>
+    </div>
     <div class="screen" id="screen"></div>
     <div class="tab" id="tab"></div>
   </div></div>
   <aside class="side">
+    <a class="home" href="../index.html">← 文档入口</a>
     <h1>双电 / 单电对照演示</h1>
-    <p>手机按智格小程序还原。点用户类型，看「我的、首页、购买、换电」差异。讲解稿：<a href="./guide.html" style="color:#8cb4ff">guide.html</a></p>
-    <h2>用户类型</h2>
-    <div class="chips" id="users"></div>
+    <p>按右侧演示路径切换。讲解稿：<a href="./guide.html" style="color:#8cb4ff">guide.html</a> · <a href="../view.html?f=docs/PRD.md" style="color:#8cb4ff">PRD</a></p>
+    <h2>演示路径</h2>
+    <div class="chips" id="paths"></div>
     <h2>这一页和单电有什么不同</h2>
     <div class="diff" id="diff"></div>
     <div class="log" id="log"></div>
     <div id="sensor"></div>
   </aside>
 </div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const USERS = {
-  "none-off": { label: "未购买·非白名单", phone: "177****1001", wl: false, kind: "none" },
-  "none-on": { label: "未购买·白名单", phone: "177****1002", wl: true, kind: "none" },
-  "count": { label: "次数卡", phone: "177****1003", wl: true, kind: "count", days: 0, freq: 12, bats: ["BT0001"] },
-  "s-empty": { label: "单电待激活0块", phone: "177****1004", wl: true, kind: "single", pending: true, days: 30, bats: [] },
-  "s-held": { label: "单电持有1块", phone: "177****1052", wl: true, kind: "single", pending: false, days: 20, bats: ["BT0001"] },
-  "d-zero": { label: "双电待激活0/2", phone: "177****2001", wl: true, kind: "dual", pending: true, days: 30, bats: [] },
-  "d-one": { label: "双电1/2", phone: "177****2002", wl: true, kind: "dual", pending: false, days: 18, bats: ["BT0001"] },
-  "d-two": { label: "双电2/2", phone: "177****2003", wl: true, kind: "dual", pending: false, days: 18, bats: ["BT0001", "BT0002"] },
-  "d-returning": { label: "双电退还中1/2", phone: "177****2004", wl: true, kind: "dual", refunding: true, days: 18, bats: ["BT0002"], returned: ["BT0001"] },
-  "d-refund": { label: "双电待退款0/2", phone: "177****2005", wl: true, kind: "dual", refundWait: true, days: 18, bats: [], returned: ["BT0001", "BT0002"] },
-  "frozen": { label: "单电冻结", phone: "177****3001", wl: true, kind: "single", frozen: true, days: 12, bats: [] },
-  "d-frozen": { label: "双电冻结0/2", phone: "177****3002", wl: true, kind: "dual", frozen: true, days: 12, bats: [] }
+const HOME_LOC = { name: "杭州市人民政府", lat: 30.24627, lng: 120.21051 };
+function pack(o) {
+  return Object.assign({
+    days: 0, bats: [], pending: false, frozen: false, refunding: false, refundWait: false,
+    returned: [], sku: "", model: "60V", serviceNo: "", validBegin: "2026-11-27", validEnd: "2026-12-27",
+    freezeDays: 0, remainFreezeDays: 0, freezeCount: 1, overdue: 0, freq: null
+  }, o);
+}
+function freshS1() {
+  return pack({ label: "第一种·白名单未购", phone: "177****1002", wl: true, kind: "none", days: 30, bats: [] });
+}
+function freshS2() {
+  return pack({
+    label: "第二种·单电可升级",
+    phone: "138****6721",
+    wl: true,
+    kind: "single",
+    days: 20,
+    bats: ["BAT-1738829100456"],
+    sku: "60V换电月卡",
+    serviceNo: "SA20261127103822"
+  });
+}
+const FACTORY = {
+  s1: freshS1,
+  s2: freshS2,
+  "none-off": () => pack({ label: "未购买·非白名单", phone: "177****1001", wl: false, kind: "none" }),
+  "none-on": () => pack({ label: "未购买·白名单", phone: "177****1002", wl: true, kind: "none", days: 30 }),
+  count: () => pack({ label: "次数卡", phone: "177****1003", wl: true, kind: "count", freq: 12, bats: ["BAT-1692234297127477"], sku: "60V换电次卡", serviceNo: "SA20261008120001" }),
+  "s-empty": () => pack({ label: "单电待激活0块", phone: "177****1004", wl: true, kind: "single", pending: true, days: 30, sku: "60V换电月卡", serviceNo: "SA20261201101010" }),
+  "s-held": () => pack({ label: "单电持有1块", phone: "177****1052", wl: true, kind: "single", days: 20, bats: ["BAT-1692234297127477"], sku: "60V换电月卡", serviceNo: "SA20261120153022" }),
+  "s-off": () => pack({ label: "单电非白名单", phone: "155****8830", wl: false, kind: "single", days: 16, bats: ["BAT-1692234297127477"], sku: "60V换电月卡", serviceNo: "SA20261115112200" }),
+  "d-zero": () => pack({ label: "双电待激活0/2", phone: "177****2001", wl: true, kind: "dual", pending: true, days: 30, sku: "60V双电池换电月卡", serviceNo: "SA20261210180001" }),
+  "d-one": () => pack({ label: "双电1/2", phone: "177****2002", wl: true, kind: "dual", days: 18, bats: ["BAT-1692234297127477"], sku: "60V双电池换电月卡", serviceNo: "SA20261205112233" }),
+  "d-two": () => pack({ label: "双电2/2", phone: "177****2003", wl: true, kind: "dual", days: 18, bats: ["BAT-1692234297127477", "BAT-1698800743725199"], sku: "60V双电池换电月卡", serviceNo: "SA20261203100908" }),
+  "d-returning": () => pack({ label: "双电已退还剩1块", phone: "177****2004", wl: true, kind: "dual", days: 18, bats: ["BAT-1698800743725199"], returned: ["BAT-1692234297127477"], sku: "60V双电池换电月卡", serviceNo: "SA20261128154500" }),
+  "d-refund": () => pack({ label: "双电待退款0/2", phone: "177****2005", wl: true, kind: "dual", refundWait: true, days: 18, bats: [], returned: ["BAT-1692234297127477", "BAT-1698800743725199"], sku: "60V双电池换电月卡", serviceNo: "SA20261125090011" }),
+  frozen: () => pack({ label: "单电冻结", phone: "177****3001", wl: true, kind: "single", frozen: true, days: 12, freezeDays: 12, remainFreezeDays: 5, freezeCount: 1, sku: "60V换电月卡", serviceNo: "SA20261110101010" }),
+  "d-frozen": () => pack({ label: "双电冻结须先退电", phone: "177****3002", wl: true, kind: "dual", days: 12, remainFreezeDays: 30, freezeCount: 1, sku: "60V双电池换电月卡", serviceNo: "SA20261118181818", bats: ["BAT-1692234297127477", "BAT-1698800743725199"] }),
+  "d-overdue": () => pack({ label: "双电逾期", phone: "177****4001", wl: true, kind: "dual", days: 0, overdue: 3, bats: ["BAT-1692234297127477"], sku: "60V双电池换电月卡", serviceNo: "SA20261020111111", validEnd: "2026-12-14" })
 };
+const PATHS = [
+  ["s1", "第一种 · 白名单买双电领取"],
+  ["s2", "第二种 · 单电升级双电"],
+  ["s-empty", "第三种 · 单电待激活升级"],
+  ["s-off", "第四种 · 单电非白名单"],
+  ["d-one", "第五种 · 双电1/2扫码选择"],
+  ["d-two", "第六种 · 双电2/2换电退回"],
+  ["d-returning", "第七种 · 退电中1/2"],
+  ["d-frozen", "第八种 · 冻结须先退电"],
+  ["d-overdue", "第九种 · 双电逾期"]
+];
+const USERS = {};
+Object.keys(FACTORY).forEach((id) => { USERS[id] = FACTORY[id](); });
+
+const STATION_SEED = [
+  { id: "A", name: "郑依测试换电站", km: 0.28, full: 6, empty: 6, cabinets: 2, addr: "郑东新区测试路 18 号" },
+  { id: "B", name: "大学城西站", km: 0.91, full: 3, empty: 9, cabinets: 3, addr: "大学南路 2 号" },
+  { id: "C", name: "万达广场站", km: 1.64, full: 8, empty: 4, cabinets: 2, addr: "万达西门" },
+  { id: "D", name: "高铁东站", km: 3.20, full: 2, empty: 10, cabinets: 4, addr: "东站地下 P2" },
+  { id: "E", name: "文晖路站", km: 0.45, full: 1, empty: 11, cabinets: 1, addr: "文晖路 88 号" }
+];
+let STATIONS = [];
+function resetStations() {
+  STATIONS = STATION_SEED.map((s) => Object.assign({}, s)).sort((a, b) => b.km - a.km);
+}
+resetStations();
+function currentStation() {
+  return STATIONS.find((x) => x.id === S.station) || STATIONS.find((x) => x.id === "C") || STATIONS[0];
+}
+function consumeCabinet() {
+  const st = currentStation();
+  if (!st) return;
+  S.station = st.id;
+  if (st.full > 0) st.full -= 1;
+  st.empty = (st.empty || 0) + 1;
+}
 
 const S = {
-  user: "s-held",
+  user: "s1",
   screen: "mine",
   tab: "mine",
   dualSku: false,
@@ -368,7 +842,20 @@ const S = {
   seq: 3,
   pick: "",
   returnMode: "",
-  returns: []
+  returnFor: "",
+  returns: [],
+  station: null,
+  claimWhich: 1,
+  scanTimer: null,
+  dialogEnd: null,
+  batCard: false,
+  scanFor: "",
+  returnMask: 0,
+  payDetail: false,
+  claimDone: false,
+  claimBat: "",
+  swapPkg: 0,
+  batIdx: 0
 };
 
 const $ = (id) => document.getElementById(id);
@@ -382,20 +869,88 @@ function currentPick() {
   return bats[0] || "";
 }
 function roundFen(n) { return Math.round(n * 100) / 100; }
-function upgradeDiff(remain) { return roundFen((150 - 100) / 30 * remain); }
-function upgradePay(remain) { return roundFen(upgradeDiff(remain) + 100); }
+const PRICE = { singleMonth: 99, dualMonth: 149, singleDeposit: 99, dualDeposit: 149 };
+PRICE.deposit = PRICE.dualDeposit;
+function remainDays(u) {
+  if (!u) u = U();
+  if (u.pending) return u.days || 30;
+  return u.days || 20;
+}
+function upgradeDiff(remain) { return roundFen((PRICE.dualMonth - PRICE.singleMonth) / 30 * remain); }
+function depositTopUp() { return Math.max(0, PRICE.dualDeposit - PRICE.singleDeposit); }
+function depositRefund() { return Math.max(0, PRICE.dualDeposit - PRICE.singleDeposit); }
+function downgradeRefund(remain) { return roundFen(upgradeDiff(remain) + depositRefund()); }
+function upgradePay(remain) { return roundFen(upgradeDiff(remain) + depositTopUp()); }
+function dualCap() { return U().kind === "dual" ? 2 : 1; }
+function returnedCount() { return (U().returned || []).length; }
+function dualReturnProgress() {
+  if (U().kind !== "dual") return "";
+  return "已退还 " + returnedCount() + "/" + dualCap();
+}
+function dualSettingsHint() {
+  if (U().kind !== "dual") return "";
+  if (U().frozen) return "已冻结";
+  if (hold() > 0) return dualReturnProgress() + " · 当前持有 " + hold();
+  return "可退套餐";
+}
 function yuan(n) { return n.toFixed(2); }
+function nextBatNo() {
+  S.seq += 1;
+  return "BAT-1692234297" + String(100000 + S.seq).slice(-6);
+}
+const VER_MAP = { "1": "v1.0", "2": "v2.0", "3": "v3.0", "4": "v3.1", "5": "v4.0" };
+const LINK_FIXTURE = {
+  "BAT-1738829100456": { linkNo: "86381406910256", board: "04817388291", version: "4", voucherNo: "VH20261127103822" },
+  "BAT-1692234297127477": { linkNo: "86381406127477", board: "04816922342", version: "5", voucherNo: "VH20261127091001" },
+  "BAT-1698800743725199": { linkNo: "86381407372519", board: "06016988007", version: "4", voucherNo: "VH20261127091002" }
+};
+function digitsOf(id) {
+  return String(id || "").replace(/\D/g, "") || "0000000000";
+}
+function batLink(id, i) {
+  const fix = LINK_FIXTURE[id];
+  const d = digitsOf(id);
+  return {
+    id,
+    voucherNo: (fix && fix.voucherNo) || ("VH" + d.slice(-12).padStart(12, "0")),
+    linkNo: (fix && fix.linkNo) || ("86" + d.slice(-12).padStart(12, "0")).slice(0, 14),
+    batteryNo: /^BAT-/i.test(id) ? id : ("BAT-1692234" + d.slice(-7).padStart(7, "0")),
+    communicationBoardNo: (fix && fix.board) || ((i ? "060" : "048") + d.slice(-8)),
+    version: (fix && fix.version) || (i ? "4" : "5")
+  };
+}
+function validLine(u) {
+  if (u.pending) return "有效期：待激活(领取电池激活)";
+  return "有效期：" + (u.validBegin || "2026-11-27") + "—" + (u.validEnd || "2026-12-27");
+}
 function toast(t) { S.toast = t; render(); setTimeout(() => { if (S.toast === t) { S.toast = ""; render(); } }, 1600); }
 
 function applyUser(id) {
+  if (S.scanTimer) { clearTimeout(S.scanTimer); S.scanTimer = null; }
+  if (FACTORY[id]) USERS[id] = FACTORY[id]();
   S.user = id;
   S.screen = "mine";
   S.tab = "mine";
   S.dualSku = false;
   S.dialog = null;
+  S.dialogEnd = null;
   S.swap = null;
+  S.station = null;
+  S.claimWhich = 1;
+  S.batCard = false;
+  S.scanFor = "";
+  S.returnMask = 0;
+  S.payDetail = false;
+  S.claimDone = false;
+  S.claimBat = "";
+  S.swapPkg = 0;
+  S.batIdx = 0;
   S.pick = (USERS[id].bats || [])[0] || "";
   S.returnMode = USERS[id].refunding ? "package" : "";
+  S.returnFor = "";
+  if (id === "d-returning") { S.screen = "returnList"; S.tab = "mine"; S.returnFor = "refund"; }
+  if (id === "d-frozen") { S.screen = "freeze"; S.tab = "mine"; }
+  resetStations();
   S.returns = (USERS[id].returned || []).map((bid, i) => ({ id: "RT-PRE-" + (i + 1), batch: "RB-PRE", battery: bid, status: "已还入" }));
   location.hash = id === "s-held" && location.hash === "#upgrade" ? "upgrade" : id;
   const u = U();
@@ -405,72 +960,96 @@ function applyUser(id) {
 
 function diffCopy() {
   const u = U();
+  if (S.screen === "stations" || S.screen === "station") {
+    return "领取先出附近站点，按距离倒序（远→近）。点站点看柜内可领满电、空仓。扫一扫默认成功后进领取页。";
+  }
+  if (S.screen === "claim") {
+    if (S.claimDone && u.kind === "dual" && hold() === 1) {
+      return currentStation().full > 0
+        ? "继续领取第二块：本柜还有可用电池，直接进入领取页，不再扫柜。"
+        : "本柜已无可用电池。点继续领取会提示，并推荐去其他站点。";
+    }
+    if (u.kind === "dual" && hold() === 0) return "双电领第一块：额度 0/2→1/2，领完才激活。可继续领第二块或结束回首页。";
+    if (u.kind === "dual") return "双电领第二块：已有一块在手，本次只补登记，不另收押金，完成后 2/2 回首页。";
+    return "单电领取：领一块即满额 1/1，没有继续领第二块。";
+  }
   if (S.screen === "buy") {
     if (!u.wl) return "非白名单看不到双电 SKU，只能买单电。";
-    if (u.kind === "none") return "白名单且无在用套餐：能直接买双电，全价，押金结清一次，结果待激活 0/2。";
+    if (u.kind === "none") return "白名单且无在用套餐：能直接买双电，全价，押金结清一次。支付成功提示服务已开通，可去领取。";
     if (u.kind === "count") return "次数卡不能买成双电，也不能升级。";
     if (u.kind === "single") return "已有单电：不直接再买一份双电，走升级。";
     return "已是双电：不能再买第二份双电。";
   }
   if (S.screen === "home") {
     if (u.frozen) return "冻结前须还清全部登记电池。冻结后首页没有电池。不能换电。解冻后再领。";
-    if (u.refunding) return "退套餐未还清：首页仍可看到剩余那一块。不能换电。押金不退。";
+    if (u.refunding) return "单电退租中：按现网还入。双电不能在还清前退租。";
     if (u.refundWait) return "电池已还清。待商家确认退款。首页无电池。不能换电。";
     if (!hold()) return "未持有电池：首页不展示电池信息。双电 0/2 可以仍提示领取。";
     if (u.kind === "dual" && hold() === 2) return "双电持有两块：首页同时列出两块，不是切换隐藏。";
     if (u.kind === "dual" && hold() === 1) return "双电只领了一块：首页只展示这一块，不留空槽。";
     return "单电持有一块：首页只展示这一块，和现在单电路径一样。";
   }
-  if (S.screen === "bats" || S.screen === "returnCab") {
+  if (S.screen === "freeze") {
+    if (u.frozen) return "已冻结 0/2。不能换电。解冻后再领，不保留冻结前编号。押金未退。";
+    return "双电冻结与退租共用退电页：设置 → 退租 → 申请退款 → 退电。须还清两块后才冻结，不是退套餐。";
+  }
+  if (S.screen === "refundList" || S.screen === "refundConfirm" || S.screen === "returnList" || S.screen === "returnCab" || S.screen === "bats") {
     if (u.frozen) return "冻结前电池已经还清，这里没有可退电池。";
     if (u.refundWait) return "两块都已还清，进入待商家确认退款。仍是一笔押金，不拆两笔。";
-    if (u.refunding) return "退套餐中：只还了一块，持有 1/2。押金不退。必须再还剩余那一块。";
-    if (u.kind === "dual" && hold() === 2) return "双电 2/2 可以只退回一块：一条退电记录，服务继续，押金不退，之后还能领第二块。退套餐则两块各一条，还清才退款。";
-    if (u.kind === "dual" && hold() === 1) return "只持有一块时，退回等于还清当前持有。若走退套餐，还清后才退那一笔押金。";
-    if (!hold()) return "没有登记电池：退套餐不生成退电记录。";
-    return "单电退电：还入一块，一条退电记录。走退套餐则还清后进入待退款。";
+    if (S.returnFor === "freeze") return "冻结退电：退电页标明已退 n/2。还清后自动冻结，不退押金、不退套餐。";
+    if (u.kind === "dual") return "退电入口：设置 → 退租 → 申请退款 → 退电页。双电标明已退 n/2。还完第一块仍停在退电页，可继续退或降级。";
+    if (!hold()) return "没有登记电池：退租不生成退电记录，可直接退套餐。";
+    return "单电退电：申请退款后进退电页，还入一块后进入待退款。";
   }
   if (S.screen === "swap" || S.screen === "progress") {
     if (u.frozen) return "冻结不能换电。冻结前电池已经还清，登记是 0。";
     if (!hold()) return "持有 0 块：扫柜走领取，不走开换电。";
-    if (u.kind === "dual" && hold() === 2) return "双电 2/2：不预选哪一块。柜子读到哪块登记电池就换哪块。连着换第二张不扣次数、不另收押金。";
-    return "只持有 1 块：换电路径与单电相同，仍是一进一出一张订单。";
+    if (u.kind === "dual" && hold() === 2) return "换电页与现网一致。双电 2/2 服务卡同时写出两块编号，不预选。点换电后进完成进度页。";
+    if (u.kind === "dual") return "双电只持有 1 块时，换电页和单电一样只展示这一块，一进一出一张订单。";
+    return "单电换电：现网服务选择页（地址、柜号、有效期、一块电池）→ 是否确认换电 → 完成进度。";
   }
   if (u.kind === "none" && !u.wl) return "「我的」空卡引导买套餐。购买页没有双电。";
   if (u.kind === "none" && u.wl) return "空卡可买双电。持有 0，没有领取第二块入口。";
   if (u.kind === "count") return "次数卡按单电展示次数。没有升级双电。";
-  if (u.kind === "single" && u.pending) return "待激活未持有：可升级。差价 (150−100)÷30×30 = 50.00。升级后仍待激活 0/2。";
-  if (u.kind === "single" && u.frozen) return "单电冻结：先还手里那一块再冻结。冻结后 0 块，不能换。解冻后再领。";
-  if (u.kind === "dual" && u.frozen) return "双电冻结：2/2 还两块、1/2 还一块，还清才冻结。冻结后 0/2。不能换。解冻后再领第一块。";
-  if (u.kind === "single") return "已生效单电持有 1：可升级。已用 10 天剩余 20 天，差价 (150−100)÷30×20 = 33.33。电池留下变成 1/2。";
+  if (u.kind === "single" && u.pending) return "待激活未持有：可升级。差价 (149−99)÷30×30 = 50.00。升级后仍待激活 0/2。";
+  if (u.kind === "single" && !u.wl) return "单电非白名单：没有升级条。购买页只能续费单电，看不到双电 SKU。";
+  if (u.kind === "single" && u.frozen) return "单电冻结：先还手里那一块再冻结。冻结后 0 块，不能换。解冻后再领。卡面写剩余冻结天数、可冻结次数。";
+  if (u.kind === "dual" && u.frozen) return "已冻结 0/2。不能换。解冻后再领。卡面写剩余冻结天数、可冻结次数。";
+  if (u.kind === "dual" && S.user === "d-frozen") return "双电冻结与退租共用退电：设置 → 退租 → 申请退款 → 退电页。2/2 须退两块，已退 n/2 写在退电页。还清后冻结，不退押金。";
+  if (u.kind === "dual" && u.overdue) return "双电已逾期：持有仍登记，但不能领取/换电。须先续当前双电套餐。";
+  if (u.kind === "single") return "已生效单电持有 1：仅「我的」可升级。剩余 20 天，差价 (149−99)÷30×20 = 33.33。押金已缴 " + yuan(PRICE.singleDeposit) + "，补押金 " + yuan(depositTopUp()) + "。电池留下变成 1/2。";
   if (u.kind === "dual" && u.pending) return "双电待激活 0/2：可展示领取。没有升级条。";
-  if (u.kind === "dual" && u.refundWait) return "双电待退款 0/2：两条退电记录都完成。待商家确认退款。押金仍是购买时那一笔。";
-  if (u.kind === "dual" && u.refunding) return "双电退还中 1/2：已还一块，还有一块。不能换、不能领第二块。押金不退。";
-  if (u.kind === "dual" && hold() === 1) return "双电 1/2：服务卡写已持有 1/2。有「领取第二块」。首页只一块。持有≥1 不展示柜内领取大图。";
-  if (u.kind === "dual" && hold() === 2) return "双电 2/2：服务卡写两块编号。没有领取第二块。可退回一块或退套餐。首页两块。换电不预选。";
+  if (u.kind === "dual" && u.refundWait) return "双电待退款 0/2：电池已还清后才退租。待商家确认退款。押金仍是购买时那一笔。";
+  if (u.kind === "dual" && hold() === 0) return "双电 0/2：可领取，或去设置退租。";
+  if (u.kind === "dual" && hold() === 1) return "双电 1/2：退电页已退 1/2。可继续退最后一块并退套餐，或持有一块降级。也可再领第二块。";
+  if (u.kind === "dual" && hold() === 2) return "双电 2/2：设置 → 退租 → 申请退款 → 退电页。换电不预选。";
   return "双电 0/2 已生效：可再领取，服务钟已走。";
 }
 
 function render() {
   document.querySelectorAll("#phone .mask, #phone .toast").forEach((n) => n.remove());
-  const titles = { home: "首页", orders: "订单", income: "收入", mine: "我的", buy: "服务办理", swap: "确认换电", progress: "换电进度", claim: "领取电池", bats: "我的电池", returnCab: "归还电池" };
-  const rooted = ["home", "orders", "income", "mine"].includes(S.screen);
-  $("nav").innerHTML = (rooted ? "" : '<button class="back" id="back">‹</button>') + (titles[S.screen] || "") + '<span class="dots">•••</span>';
+  const titles = { home: "首页", orders: "订单", income: "收入", mine: "我的", buy: (U().kind === "none" ? "换电套餐" : "续费服务"), swap: "换电", progress: "完成进度", claim: "领取电池", bats: "我的电池", returnCab: "退电", returnList: "退电", returnHub: "退租", refundList: "申请退款", refundConfirm: "申请退款", freeze: "服务冻结", stations: "首页", station: "首页", siteDetail: "站点详情", scanning: "扫一扫", settings: "设置" };
+  $("paths").innerHTML = PATHS.map(([id, name]) => `<button type="button" class="chip ${S.user===id?"on":""}" data-path="${id}">${name}</button>`).join("");
+  const rooted = ["home", "orders", "income", "mine", "stations"].includes(S.screen);
+  $("nav").style.display = "flex";
+  $("nav").innerHTML = (rooted ? "" : '<button class="back" id="back">‹</button>') + '<span class="nav-title">' + (titles[S.screen] || "") + '</span>' + '<span class="dots">•••</span>';
   $("tab").style.display = rooted ? "flex" : "none";
   const tabs = [["home","首页","⌂"],["orders","订单","☰"],["income","收入","◎"],["mine","我的","○"]];
   $("tab").innerHTML = tabs.map(([id, name, ic]) => `<button type="button" data-tab="${id}" class="${S.screen===id?"on":""}"><span>${ic}</span>${name}</button>`).join("");
-  $("users").innerHTML = Object.keys(USERS).map((id) => `<button type="button" class="chip ${S.user===id?"on":""}" data-user="${id}">${USERS[id].label}</button>`).join("");
   $("screen").innerHTML = (screens[S.screen] || screens.mine)();
   $("diff").innerHTML = "<b>" + U().label + "</b><br>" + diffCopy();
   bind();
   paintSensor();
+  paintHomeMap();
   if (S.dialog) {
     const m = document.createElement("div");
     m.className = "mask";
     m.innerHTML = S.dialog;
     $("phone").appendChild(m);
-    m.querySelector("[data-cancel]") && (m.querySelector("[data-cancel]").onclick = () => { S.dialog = null; render(); });
+    m.querySelector("[data-cancel]") && (m.querySelector("[data-cancel]").onclick = () => { S.dialog = null; S.dialogEnd = null; render(); });
     m.querySelector("[data-ok]") && (m.querySelector("[data-ok]").onclick = S.dialogOk);
+    m.querySelector("[data-end]") && (m.querySelector("[data-end]").onclick = S.dialogEnd);
+    m.querySelectorAll("[data-act]").forEach((b) => { b.onclick = () => act(b.dataset.act, b.dataset.pick); });
   }
   if (S.toast) {
     const t = document.createElement("div");
@@ -491,65 +1070,209 @@ const screens = {
       const holdLine = u.kind === "dual"
         ? "已持有 " + holdText() + (u.bats.length ? " · " + u.bats.join(" / ") : "")
         : (u.bats[0] ? "电池编号: " + u.bats[0] : "尚未领取电池");
-      const days = u.frozen ? "已冻结" + u.days + "天" : u.pending ? "待激活" : (u.kind === "count" ? "剩余" + u.freq + "次" : "剩余" + u.days + "天");
-      const valid = u.pending ? "有效期：待激活(领取电池激活)" : "有效期：2026-11-27—2026-12-27";
+      const days = u.frozen ? "已冻结" + (u.freezeDays || u.days) + "天" : u.pending ? "待激活" : (u.overdue ? "已逾期" + u.overdue + "天" : (u.kind === "count" ? "剩余" + u.freq + "次" : "剩余" + u.days + "天"));
+      const valid = validLine(u);
+      const btnTxt = u.pending ? "领取电池" : (u.frozen ? "已冻结" : (u.refundWait ? "退款中" : (u.refunding ? "退还中" : "服务续费")));
+      const btnAct = u.refunding || u.refundWait ? " data-act=\"returnPkg\"" : (u.pending ? " data-act=\"claim\"" : (u.frozen ? "" : " data-go=\"buy\""));
       card = `<div class="svc-card">
         <div class="svc-title">${u.kind==="count"?"换电次数":"换电服务"}</div>
         <div class="svc-hold">${holdLine}</div>
         <div class="svc-days">${days}</div>
-        <div class="svc-valid">${valid}</div>
+        ${u.frozen ? `<div class="freeze-meta">剩余冻结天数：${u.remainFreezeDays || 0}天<br>可冻结次数：${u.freezeCount || 0}次</div>` : `<div class="svc-valid">${valid}</div>`}
         ${u.frozen ? `<div class="freeze-stamp">冻结</div>` : ""}
-        <button class="svc-btn"${u.refunding || u.refundWait ? " data-act=\"bats\"" : ""}>${u.pending ? "领取电池" : (u.frozen ? "已冻结" : (u.refunding || u.refundWait ? "退还中" : "服务续费"))}</button>
+        <button class="svc-btn"${btnAct}>${btnTxt}</button>
       </div>`;
     }
     const upgrade = u.wl && u.kind === "single" && !u.frozen && !u.refunding && !u.refundWait;
-    const second = u.kind === "dual" && hold() === 1 && !u.pending && !u.frozen && !u.refunding && !u.refundWait;
-    const returnOne = u.kind === "dual" && hold() === 2 && !u.frozen && !u.refunding;
-    const returnPkgBar = hold() >= 1 && !u.frozen && !u.refundWait && u.kind !== "count";
-    const claimBanner = hold() === 0 && !u.frozen && !u.refundWait && (u.pending || u.kind === "dual");
+    const second = u.kind === "dual" && hold() === 1 && !u.frozen && !u.refunding && !u.refundWait;
+    const needTwo = u.kind === "dual" && hold() === 0 && !u.frozen && !u.refundWait;
+    const payHint = yuan(upgradePay(remainDays(u)));
     return `<div class="tip">客服电话 <b>400 630 9666</b>  服务时间 8:00-24:00</div>
       <div class="user-row">
-        <div class="avatar">🛵</div>
+        <img class="avatar" src="https://file-zr.obs.cn-east-2.myhuaweicloud.com/image/AppIcon/avatar.png" alt="">
         <div class="user-main"><div class="user-phone">${u.phone}</div><span class="id-tag">已实名</span></div>
-        <div class="gear">⚙</div>
+        <button type="button" class="gear" data-go="settings">⚙</button>
       </div>
       ${card}
-      ${second ? `<div class="bar" data-act="claim2"><span>领取第二块</span><span>持有 ${holdText()}</span></div>` : ""}
-      ${returnOne ? `<div class="bar" data-act="returnOne"><span>退回一块</span><span>还入后 1/2，押金不退</span></div>` : ""}
-      ${returnPkgBar ? `<div class="bar" data-act="returnPkg"><span>${u.refunding ? "继续归还剩余电池" : "退套餐"}</span><span>${u.kind==="dual" && hold()===2 ? "两块各一条，还清才退款" : "还入后才退那一笔押金"}</span></div>` : ""}
-      ${upgrade ? `<div class="bar" data-act="upgrade"><span>升级为双电</span><span>补 ¥${yuan(upgradePay(u.pending ? 30 : (u.days || 20)))}</span></div>` : ""}
-      ${claimBanner ? `<div class="banner" data-act="claim"><b>您有一块电池需尽快领取</b>持有电池后首页才展示电池信息</div>` : ""}
+      ${second ? `<div class="bar" data-act="claim2"><span>领取第二块</span><span>当前还可以领取一块电池 · ${holdText()}</span></div>` : ""}
+      ${upgrade ? `<div class="bar" data-act="upgrade"><span>升级为双电</span><span>补 ¥${payHint}</span></div>` : ""}
+      ${needTwo ? `<div class="banner" data-act="claim"><b>当前还可以领取两块电池</b>点此领取第一块，领完后可继续领第二块</div>` : ""}
       <div class="grid"><h3>常用功能</h3><div class="icons">
-        <button type="button" data-act="scan"><div class="ico">▢</div>扫码换电</button>
-        <button type="button" data-go="buy"><div class="ico">▣</div>购买套餐</button>
-        <button type="button"><div class="ico">▤</div>操作指南</button>
+        <button type="button" data-act="scan"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/ic-myScan.png" alt="">扫码换电</button>
+        <button type="button" data-go="buy"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/service.jpg" alt="">购买套餐</button>
+        <button type="button"><img class="ico-img" src="https://file-zr.obs.cn-east-2.myhuaweicloud.com/image/changeSmartGrid/guideIcon.png" alt="">操作指南</button>
         <button type="button"><div class="ico">☺</div>企业员工</button>
-        <button type="button"><div class="ico">劵</div>我的优惠券</button>
-        <button type="button" data-act="bats"><div class="ico">电</div>我的电池</button>
-        <button type="button"><div class="ico">☎</div>客服电话</button>
-        <button type="button"><div class="ico">APP</div>电量助手APP</button>
+        <button type="button"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/ic-balance.png" alt="">我的优惠券</button>
+        <button type="button" data-act="bats"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/ic-battery1.png" alt="">我的电池</button>
+        <button type="button"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/quhuandian-image/ic-serviceNo.png" alt="">客服电话</button>
+        <button type="button"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/logo/logo.png" alt="">电量助手APP</button>
+        <button type="button" data-go="freeze"><img class="ico-img" src="https://file-zr.obs.cn-east-2.myhuaweicloud.com/image/freeze_img/freeze-icon.png" alt="">服务冻结</button>
+        <button type="button"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/ic-balance.png" alt="">我的余额</button>
+        <button type="button"><img class="ico-img" src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/self_service.png" alt="">电池被吞</button>
+        <button type="button"><div class="ico">⇄</div>友好换电</button>
       </div></div>`;
   },
   home() {
     const u = U();
     const bats = u.bats || [];
+    const img = (soc) => "https://electricity-pro-public.oss-cn-hangzhou.aliyuncs.com/quhuandian/electriApp/electricity" + (soc >= 91 ? "91-100" : "81-90") + ".png";
     let extra = "";
-    if (bats.length === 1) {
-      extra = `<div class="widgets"><div class="widget" data-act="openBat"><div class="soc">96%</div><div class="lab">${u.kind==="dual"?bats[0]:""}</div></div></div>`;
+    if (bats.length && !S.batCard) {
+      extra = `<div class="power-row">${bats.map((id, i) => {
+        const soc = 96 - i * 5;
+        return `<div class="power-box" data-act="openBat"><div class="power-main"><img src="${img(soc)}" alt=""><div class="power-soc">${soc}%</div></div>${bats.length > 1 ? `<div class="power-lab">${id}</div>` : ""}</div>`;
+      }).join("")}</div>`;
     }
-    if (bats.length === 2) {
-      extra = `<div class="widgets">
-        ${bats.map((id, i) => `<div class="widget"><div class="soc">${96-i}%</div><div class="lab">${id}</div></div>`).join("")}
-      </div>
-      <div class="bat-card">${bats.map((id, i) => `<div class="bat-item"><div><b>${id}</b><div style="color:#888;font-size:12px">编号 / SOC ${96-i}%</div></div></div>`).join("")}</div>`;
+    if (bats.length && S.batCard) {
+      extra = `<div class="bat-detail"><div class="bat-body">
+        <button type="button" class="bat-close" data-act="closeBat">›</button>
+        <div class="dual-list">${bats.map((id, i) => {
+          const soc = 96 - i * 5;
+          return `<div class="dual-item">
+            <div class="soc-ring" style="background:conic-gradient(#4cd964 0 ${soc}%, #e8edf3 ${soc}% 100%)"><div class="soc-inner">${soc}%</div></div>
+            <div class="bat-info">
+              <div class="bat-row"><i>电池编号</i><b>${id}</b></div>
+              <div class="bat-row"><i>更新时间</i><span>17:40</span></div>
+              <div class="bat-row"><i>电池位置</i><span>郑依测试换电站</span></div>
+            </div>
+          </div>`;
+        }).join("")}</div>
+        <div class="bat-foot">
+          <div><span class="plan-days">${u.days || 18}</span> <span style="color:#999;font-size:11px">天</span>
+            ${u.kind==="dual"?`<span class="plan-sub">持有 ${holdText()}</span>`:""}
+            <span class="plan-sub">2026-11-27—2026-12-27</span></div>
+          <button type="button" class="renew-chip" data-go="buy">服务续费</button>
+        </div>
+      </div></div>`;
+    }
+    let claimTip = "";
+    if (u.kind === "dual" && hold() < 2 && !u.frozen && !u.refunding && !u.refundWait) {
+      const two = hold() === 0;
+      claimTip = `<div class="claim-tip" data-act="${two ? "claim" : "claim2"}">
+        <div class="claim-tip-info">${two ? "当前还可以领取两块电池" : "当前还可以领取一块电池"}</div>
+        <div class="claim-tip-arrow"></div>
+      </div>`;
     }
     return `<div class="home-map">
-      <div class="search">搜索位置查找附近换电柜</div>
-      ${extra}
-      ${u.frozen ? `<p style="margin:8px 12px 0;font-size:12px;color:#d4380d">服务已冻结。电池已还清。不能换电。</p>` : ""}
-      ${u.refunding ? `<p style="margin:8px 12px 0;font-size:12px;color:#d4380d">退套餐中，还有电池未还。不能换电。押金不退。</p>` : ""}
-      ${u.refundWait ? `<p style="margin:8px 12px 0;font-size:12px;color:#d4380d">电池已还清。待商家确认退款。不能换电。</p>` : ""}
-      <button class="scan" data-act="scan">扫一扫</button>
+      <div class="search"><img src="https://file-zr.obs.cn-east-2.myhuaweicloud.com/image/AppIcon/logo.png" alt=""><span>${HOME_LOC.name}</span></div>
+      <div class="header-stack">${extra}</div>
+      ${claimTip}
+      <button class="scan" data-act="scan"><img src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/ic-scan.png" alt="">扫一扫</button>
+    </div>`;
+  },
+  settings() {
+    const u = U();
+    return `<div class="as">
+      <button type="button" class="as-row"><span>关于我们</span><i>›</i></button>
+      <button type="button" class="as-row"><span>电量低时接收语音提醒</span><em>开</em></button>
+      <button type="button" class="as-row"><span>手机号</span><em>${u.phone}</em><i>›</i></button>
+      <button type="button" class="as-row"><span>身份认证</span><em>已实名</em><i>›</i></button>
+      <button type="button" class="as-row"><span>二维码名片</span><i>›</i></button>
+      <button type="button" class="as-row"><span>个人识别码</span><i>›</i></button>
+      <div class="as-sec">服务开通与注销</div>
+      <button type="button" class="as-row" data-act="claim"><span>首次取电</span><i>›</i></button>
+      <button type="button" class="as-row" data-act="returnPkg"><span>退租</span>${dualSettingsHint() ? "<em>" + dualSettingsHint() + "</em>" : ""}<i>›</i></button>
+      <div class="as-sec">账号管理</div>
+      <button type="button" class="as-row"><span>注销账号</span><i>›</i></button>
+      <button type="button" class="as-exit">退出登录</button>
+    </div>`;
+  },
+  refundList() {
+    const u = U();
+    const dual = u.kind === "dual";
+    const st = u.refundWait ? "退款中" : (u.frozen ? "已冻结" : (u.overdue ? "已逾期" : "生效中"));
+    const batLine = dual
+      ? (hold() ? dualReturnProgress() + "，当前持有 " + hold() : (returnedCount() ? "已退还 2/2" : "未领取"))
+      : (hold() ? (u.bats || [])[0] : (returnedCount() ? "已退还" : "未领取"));
+    const btn = u.refundWait ? "查看退款进度" : (u.overdue ? "退电注销" : (S.returnFor === "freeze" ? "去退电" : "发起退款"));
+    const act = u.refundWait ? "" : "refundGo";
+    return `<div class="rf-page">
+      <div class="rf-item">
+        <div class="rf-head"><div>${u.serviceNo || "SA"}</div><div>${st}</div></div>
+        <div class="rf-title">${dual ? "双电换电服务" : "换电服务"}</div>
+        <div class="rf-detail"><div>电池型号:${u.model || "60V"}</div><div>电池:${batLine}</div></div>
+        <div class="rf-detail"><div>剩余天数:${u.days || 0}</div><div>紧急快换剩余次数:0次</div></div>
+        <div class="rf-detail"><div>服务开始时间:${u.validBegin || "2026-11-27"}</div></div>
+        ${act ? `<div class="rf-btns"><button type="button" data-act="${act}">${btn}</button></div>` : `<div class="rf-btns"><button type="button">${btn}</button></div>`}
+      </div>
+    </div>`;
+  },
+  refundConfirm() {
+    const u = U();
+    const dual = u.kind === "dual";
+    const freeze = S.returnFor === "freeze";
+    return `<div class="rfc">
+      <div class="t">原服务信息</div>
+      <div class="cell"><span>协议ID</span><b>${u.serviceNo || "—"}</b></div>
+      <div class="cell"><span>套餐类型</span><b>${dual ? "双电" : "单电"}</b></div>
+      <div class="cell"><span>服务类型</span><b>换电服务</b></div>
+      <div class="cell"><span>电池型号</span><b>${u.model || "60V"}</b></div>
+      <div class="cell"><span>当前持有</span><b>${dual ? holdText() : (hold() + "/1")}</b></div>
+      <div class="cell"><span>服务开始时间</span><b>${u.validBegin || "2026-11-27"}</b></div>
+      <div class="cell"><span>剩余天数</span><b>${u.days || 0}</b></div>
+      <div class="t">退款后服务信息</div>
+      <div class="cell"><span>${freeze ? "冻结" : "发起退款押金"}</span><b>${freeze ? "押金不退" : yuan(PRICE.deposit) + "元"}</b></div>
+      <p class="note">${freeze
+        ? (dual ? "冻结前须归还全部登记电池（双电 2 块）。还清后服务冻结，不是退套餐。" : "冻结前须归还手里这块电池。还清后服务冻结，押金不退。")
+        : (dual ? "您需要将全部电池归还。双电未还清不能退套餐。注销后无法使用换电服务。" : "您需要将电池及转接线归还，注销后无法使用换电服务。")}</p>
+      <div class="rfc-btn"><button type="button" data-act="refundOk">${freeze ? "确认并去退电" : "确认退款"}</button></div>
+    </div>`;
+  },
+  freeze() {
+    const u = U();
+    const dual = u.kind === "dual";
+    const bats = u.bats || [];
+    const frozen = !!u.frozen;
+    const empty = u.kind === "none";
+    const status = frozen ? "已冻结" : (empty ? "未开通" : (u.pending ? "待激活" : "已生效"));
+    const shells = bats.map((id, i) => {
+      const m = batLink(id, i);
+      return (m.communicationBoardNo || id).slice(-6);
+    });
+    const batLine = frozen || !shells.length ? "未领取电池" : ("电池：" + shells.join(" / "));
+    const freezeCount = u.freezeCount || 0;
+    const canFreeze = !frozen && !empty && (freezeCount > 0);
+    const btn = frozen
+      ? `<button type="button" class="fz-btn" style="background:#F59A23" data-act="unfreeze">解冻服务并领取电池</button>`
+      : `<button type="button" class="fz-btn ${canFreeze ? "" : "off"}" style="background:${canFreeze ? "#169BD5" : "#AAAAAA"}" data-act="freezeAsk">服务冻结</button>`;
+    return `<div class="fz">
+      <div class="fz-box1">
+        <div class="fz-top"><span class="fz-tag ${frozen || empty ? "grey" : ""}">${status}</span></div>
+        <div class="fz-mid">
+          <div class="fz-type">${dual ? "双电池换电服务" : (empty ? "换电服务" : (u.sku || "换电服务"))}</div>
+          <div><span class="fz-days">${u.days || 0}</span> 天可用</div>
+          <div class="fz-bat">${batLine}</div>
+          ${dual && !frozen && bats.length ? `<div class="fz-bat">已退还 ${returnedCount()}/${dualCap()}，须还清后才能冻结</div>` : ""}
+        </div>
+        ${frozen ? `<div class="fz-frozen">已冻结${u.freezeDays || u.days || 0}天，剩余可冻结天数${u.remainFreezeDays || 0}天</div>` : ""}
+      </div>
+      <div class="fz-box2 fz-meta">
+        <span>可冻结次数：${freezeCount}次</span>
+        <span>冻结次数30天后更新</span>
+      </div>
+      ${btn}
+      <div class="fz-know">用户须知</div>
+      <div class="fz-rules">
+        <p>1.您每年度最多拥有3次服务冻结次数，购买每满30天即可获得1次服务冻结次数，每次可最多冻结15天，当15天后未解除冻结状态会优先使用剩余的服务冻结次数，服务冻结次数使用完后则会开始扣减服务天数。每年1月1日刷新可冻结次数，未使用完的冻结次数过期不可使用。</p>
+        <p>2.当冻结服务提前结束时，本次冻结服务的剩余天数不可累计至下一次。服务冻结时间超出时，如有剩余冻结次数，则优先使用剩余冻结次数。</p>
+        <p>3.当您超期未解锁服务时，服务的剩余时间会在超期的第一天开始扣减，您可前往电柜领取电池进行使用。</p>
+      </div>
+    </div>`;
+  },
+  returnHub() {
+    const u = U();
+    const remain = remainDays(u);
+    const refund = downgradeRefund(remain);
+    return `<div class="hub">
+      <p class="hub-tip">当前持有 ${holdText()} · 剩余 ${remain} 天。已退还一块后，可选继续退还并退套餐，或持有这一块降级为单电。</p>
+      <button type="button" class="hub-card" data-act="returnLast">
+        <h3>继续退还最后一块</h3>
+        <p>还入剩余电池后进入退套餐。服务注销，押金待商家确认后退回购买时那一笔。</p>
+      </button>
+      <button type="button" class="hub-card" data-act="downgrade">
+        <h3>套餐降级 · 持有一块</h3>
+        <p>双电改为单电，上限 1。退套餐差价 <em>¥${yuan(upgradeDiff(remain))}</em>，${depositRefund() > 0 ? "再退多余押金 <em>¥" + yuan(depositRefund()) + "</em>，合计 <em>¥" + yuan(refund) + "</em>。" : "双电与单电押金相同，不退押金。"}有效期不变。</p>
+      </button>
     </div>`;
   },
   orders() {
@@ -557,139 +1280,586 @@ const screens = {
     const seen = new Set(recs.map((r) => r.battery));
     const extra = (U().returned || []).filter((id) => !seen.has(id)).map((id, i) => ({ id: "RT-PRE-" + (i + 1), battery: id, status: "已还入", batch: "RB-PRE" }));
     const list = recs.concat(extra);
+    const refund = U().refunding || U().refundWait;
     if (!list.length) {
-      return `<div class="tip" style="background:#f2f2f2">我的换电订单</div>
-        <div class="grid" style="margin-top:48px"><h3>暂无订单</h3><p style="padding:0 15px 12px;color:#888;font-size:13px">换电成功后，双电连着换两块会生成两张订单。退电不进这里，走退电记录，一块一条。</p></div>`;
+      return `<div class="tip" style="background:#f2f2f2">${refund ? "退租订单" : "我的换电订单"}</div>
+        <div class="grid" style="margin-top:48px"><h3>暂无订单</h3><p style="padding:0 15px 12px;color:#888;font-size:13px">换电成功后，双电连着换两块会生成两张订单。退租走退租订单，一块一条。</p></div>`;
     }
-    return `<div class="tip" style="background:#f2f2f2">退电记录</div>
-      <div class="confirm">${list.map((r) => `<div class="box" style="margin-bottom:10px">
-        <div class="row"><span>退电编号</span><b>${r.id}</b></div>
-        <div class="row"><span>批次</span><b>${r.batch}</b></div>
+    return `<div class="tip" style="background:#f2f2f2">${refund ? "退租订单" : "退电记录"}</div>
+      ${list.map((r) => `<div class="od">
+        <div class="od-h"><span>订单编号 ${r.id}</span><em>${U().refundWait ? "待商家确认" : r.status}</em></div>
+        <div class="row"><span>业务</span><b>电池退货退款</b></div>
         <div class="row"><span>电池</span><b>${r.battery}</b></div>
-        <div class="row"><span>状态</span><b>${r.status}</b></div>
+        <div class="row"><span>批次</span><b>${r.batch}</b></div>
+        <div class="row"><span>买家</span><b>${U().phone}</b></div>
+        <div class="row"><span>创建时间</span><b>2026-12-17 17:40:12</b></div>
+        ${U().refunding && !U().refundWait ? `<button class="ghost" style="margin-top:8px" type="button">取消退租</button>` : ""}
       </div>`).join("")}
-      <p style="margin:8px 4px;color:#888;font-size:12px">一块电池一条记录。双电两块都退是两条，批次号相同。不生成换电订单。</p></div>`;
+      <p style="margin:8px 16px;color:#888;font-size:12px">一块电池一条记录。双电两块都退是两条，批次号相同。押金还清后才退那一笔。</p>`;
   },
   income() {
     return `<div class="grid" style="margin:16px"><h3>可结算拉新收入</h3><p style="padding:0 15px 12px">￥0</p></div>`;
   },
   buy() {
     const u = U();
-    const block = u.kind && u.kind !== "none";
-    const showDual = u.wl && !block && u.kind === "none";
-    const dualOn = showDual && S.dualSku;
-    const total = dualOn ? "249.00" : "99.01";
-    return `<div class="buy-head">换电套餐</div>
-      <div class="model-chip">郑依测试60V电池</div>
-      <div class="cycle ${dualOn?"":"on"}" data-act="sku-single">
-        <div style="flex:1"><b>31天</b> <span style="color:#888;font-size:12px">(不限次换电)</span></div>
-        <div style="color:#888">¥0.00/天</div>
-        <div>¥0.01</div>
+    const renewDual = u.kind === "dual";
+    const renewSingle = u.kind === "single" || u.kind === "count";
+    const showDual = u.wl && u.kind === "none";
+    const dualOn = renewDual || (showDual && S.dualSku);
+    const svc = renewDual || dualOn ? PRICE.dualMonth : PRICE.singleMonth;
+    const dep = (renewDual || renewSingle) ? 0 : (dualOn ? PRICE.dualDeposit : PRICE.singleDeposit);
+    const extra = (!renewDual && !renewSingle) ? (S.swapPkg * 2) : 0;
+    const fee = svc + dep + extra;
+    const parts = yuan(fee).split(".");
+    const depositTip = renewDual || renewSingle ? "押金已结清，本次只收服务费" : ("当前还需缴纳押金" + yuan(dep) + "元");
+    const batsLine = (u.bats || []).length ? (u.bats || []).join(" / ") : "未领取电池";
+    const skuSingle = renewDual ? "" : `<button type="button" class="service-card ${dualOn?"":"on"}" data-act="sku-single">
+        <div><span class="sc-days">31天</span><span class="sc-desc">(不限次换电)</span></div>
+        <span class="sc-dayp">￥${yuan(PRICE.singleMonth / 31)}/天</span>
+        <div style="display:flex;align-items:center"><span class="sc-price">￥${yuan(PRICE.singleMonth)}</span><span class="sc-dot"></span></div>
+      </button>`;
+    const skuDual = (renewDual || showDual) ? `<button type="button" class="service-card ${dualOn?"on":""}" ${renewDual ? "" : 'data-act="sku-dual"'}>
+        <div><span class="sc-days">30天</span><span class="give">双电池</span><span class="sc-desc">(不限次换电)</span></div>
+        <span class="sc-dayp">￥${yuan(PRICE.dualMonth / 30)}/天</span>
+        <div style="display:flex;align-items:center"><span class="sc-price">￥${yuan(PRICE.dualMonth)}</span><span class="sc-dot"></span></div>
+      </button>` : (renewSingle ? "" : `<p style="margin:8px 16px;color:#888;font-size:12px">${u.wl ? (u.kind==="single"?"已有单电，请回「我的」升级，不直接买双电。":"当前状态不能直接购买双电。") : "非白名单不展示双电套餐。"}</p>`);
+    return `<div class="buy-page">
+      <div class="buy-tab">${renewDual || renewSingle ? "续费服务" : "换电套餐"}</div>
+      <div class="radio-panel"><div class="radio-bar">
+        <span class="radio-item on">郑依测试60V电池</span>
+        ${renewDual ? `<div class="renew-svc"><span>${batsLine}</span><span>双电池套餐</span><em>余${u.days || 0}天</em><em>持有 ${holdText()}</em></div>` : ""}
+        ${renewSingle ? `<div class="renew-svc"><span>${batsLine}</span><span>${u.kind==="count"?"次数卡":"单电池套餐"}</span><em>余${u.kind==="count" ? (u.freq + "次") : ((u.days || 0) + "天")}</em></div>` : ""}
+      </div></div>
+      <div class="svc-head"><span>${renewDual || renewSingle ? "服务延长" : "服务周期"}</span></div>
+      ${skuSingle}
+      ${skuDual}
+      ${renewDual ? `<p style="margin:10px 16px;color:#888;font-size:12px">续费延长当前这份双电，持有上限仍是 2，已登记电池不变，不另缴押金。</p>` : ""}
+      ${!renewDual && !renewSingle ? `<div class="svc-head"><span>紧急快换</span></div>
+        <button type="button" class="service-card ${S.swapPkg===0?"on":""}" data-act="swap0"><div><span class="sc-days">不加购</span></div><span class="sc-dayp"></span><div style="display:flex;align-items:center"><span class="sc-price">￥0.00</span><span class="sc-dot"></span></div></button>
+        <button type="button" class="service-card ${S.swapPkg===3?"on":""}" data-act="swap3"><div><span class="sc-days">3次</span></div><span class="sc-dayp">￥2.00/次</span><div style="display:flex;align-items:center"><span class="sc-price">￥6.00</span><span class="sc-dot"></span></div></button>` : ""}
+      ${S.payDetail ? `<div class="fee-mask" data-act="payDetail"></div><div class="fee-panel"><h4>费用明细</h4>
+        <div class="fr"><span>郑依测试60V电池${dualOn || renewDual ? "双电池" : ""}换电${renewDual || renewSingle ? "延长" : (dualOn ? "30天" : "31天")}</span><em>￥${yuan(svc)}</em></div>
+        ${dep ? `<div class="fr"><span>60V电池押金</span><em>￥${yuan(dep)}</em></div>` : `<div class="fr"><span>押金</span><em>已结清</em></div>`}
+        ${S.swapPkg ? `<div class="fr"><span>紧急快换${S.swapPkg}次</span><em>￥${yuan(S.swapPkg * 2)}</em></div>` : ""}
+        <div class="fr"><span>应付</span><em>￥${yuan(fee)}</em></div>
+      </div>` : ""}
+      <div class="pay-bar">
+        <div>
+          <div><span class="money"><small>￥</small>${parts[0]}.<small>${parts[1]}</small></span></div>
+          <div class="deposit-tip">${depositTip}</div>
+        </div>
+        <button class="detail-btn" type="button" data-act="payDetail">明细 ${S.payDetail ? "▲" : "▼"}</button>
+        <button class="submit-btn" type="button" data-act="submitBuy">${renewDual || renewSingle ? "确认续费" : "提交订单"}</button>
       </div>
-      ${showDual ? `<div class="cycle ${dualOn?"on":""}" data-act="sku-dual">
-        <div style="flex:1"><b>30天</b> <span class="give">双电池</span> <span style="color:#888;font-size:12px">(不限次换电)</span></div>
-        <div style="color:#888">¥5.00/天</div>
-        <div>¥150.00</div>
-      </div>` : `<p style="margin:8px 16px;color:#888;font-size:12px">${u.wl ? (u.kind==="single"?"已有单电，请回「我的」升级，不直接买双电。":"当前状态不能直接购买双电。") : "非白名单不展示双电套餐。"}</p>`}
-      <div style="height:80px"></div>
-      <div class="buy-foot">
-        <div><div class="price">¥${total} <small>已优惠：¥0.99</small></div>
-        <div style="font-size:11px;color:#f59a23">当前还需缴纳押金99.00元</div></div>
-        <button class="pay" data-act="submitBuy">提交订单</button>
-      </div>`;
+    </div>`;
   },
   swap() {
     const u = U();
-    const blocked = u.frozen || !hold();
-    return `<div class="confirm"><div class="box">
-      <div class="row"><span>站点</span><b>郑依测试换电站</b></div>
-      <div class="row"><span>电柜编号</span><b>CAB-60-001</b></div>
-      <div class="row"><span>当前持有</span><b>${u.kind==="dual"?holdText():(hold()+"/1")}${u.bats.length?" · "+u.bats.join(" / "):""}</b></div>
-      <div class="row"><span>换电费用</span><b>¥0.00</b></div>
-      ${u.kind==="dual" && hold()===2 ? `<p style="margin:10px 0 0;font-size:12px;color:#888">持有两块时不选择电池。柜子读到哪块登记电池就换哪块。</p>` : ""}
-      ${!hold() ? `<p style="margin:10px 0 0;font-size:12px;color:#d4380d">未持有电池，请走领取，不发起换电。</p>` : ""}
-      ${u.frozen ? `<p style="margin:10px 0 0;font-size:12px;color:#d4380d">服务已冻结，不能换电。</p>` : ""}
-    </div>
-    <button class="primary" ${blocked?"disabled":""} data-act="askSwap">确认换电</button></div>`;
+    const blocked = u.frozen || u.overdue || !hold();
+    const bats = u.bats || [];
+    const dualTwo = u.kind === "dual" && bats.length >= 2;
+    const batLines = bats.length
+      ? bats.map((id, i) => {
+          const soc = 96 - i * 5;
+          return `<div class="info"><span>电池</span><em>电量${soc}% ${id}（60V）</em></div>`;
+        }).join("")
+      : `<div class="info"><span>电池</span><em style="color:#e23">未领取电池</em></div>`;
+    const daysLine = u.kind === "count"
+      ? `<div class="info"><span>次数剩余</span><em>${u.freq || 0} 次</em></div>`
+      : `<div class="info"><span>有效期剩余</span><em>${u.overdue ? "已逾期" + u.overdue + "天" : ((u.days || 0) + "天")}</em></div>`;
+    return `<div class="sl-page">
+      <div class="sl-loc">
+        <div class="row"><span>设备地址</span><b>杭州市上城区解放东路18号</b></div>
+        <div class="row"><span>换电柜编号</span><b>86581206910256</b></div>
+      </div>
+      <div class="sl-card">
+        <div class="ttl">${u.kind === "count" ? "换电次数：" : "换电："}</div>
+        ${daysLine}
+        ${dualTwo ? `<div class="info"><span>持有</span><em>双电池 ${holdText()}，不预选</em></div>` : ""}
+        ${batLines}
+        <div class="ico-bat">▣</div>
+      </div>
+      ${!hold() ? `<p class="sl-note" style="color:#d4380d">未持有电池，请走领取</p>` : ""}
+      ${u.frozen ? `<p class="sl-note" style="color:#d4380d">服务已冻结，不能换电</p>` : ""}
+      ${u.overdue ? `<p class="sl-note" style="color:#d4380d">套餐已逾期，请先续费</p>` : ""}
+      <button class="sl-btn" ${blocked ? "disabled" : ""} data-act="askSwap">换电</button>
+    </div>`;
   },
   progress() {
     const step = (S.swap && S.swap.step) || 0;
-    const titles = ["号柜门已打开", "请放入电池并关闭柜门", "请取出电池并关闭柜门"];
-    return `<div class="confirm">${[0,1,2].map((i) => `<div class="step"><div class="dot ${step>=i?"on":""}"></div><div><b>${titles[i]}</b><em>${i===0?"放入当前登记电池中的任意一块":i===1?"关门后由电柜识别编号":"取出新电池后关门，电柜确认离柜才绑定"}</em></div></div>`).join("")}
-      ${step>=2 ? `<button class="primary" data-act="leave">离开电柜</button>${U().kind==="dual"&&hold()>=2?`<button class="primary" style="background:#fff;color:#3B98F7;border:1px solid #3B98F7" data-act="second">继续换第二块</button>`:""}` : `<p style="margin:8px 16px;color:#888;font-size:12px">手机上没有确认。用右侧传感器模拟关门。</p>`}</div>`;
+    const done = step >= 2;
+    const orderNo = (S.swap && S.swap.orderNo) || ("SW20261217" + String(Date.now()).slice(-6));
+    const dualTwo = U().kind === "dual" && hold() >= 2;
+    return `<div class="pg-page">
+      <div class="meta">订单编号：${orderNo}</div>
+      <div class="meta">设备编号：86581206910256</div>
+      <div class="pg-box">
+        <div class="pg-line"><span class="pg-dot ${step>=0?"on":""}"></span><b>5</b><span>号柜门${step>=0?"已打开":"正在打开"}</span>${step===0?`<span class="pg-cd">剩余完成时间 28秒</span>`:""}</div>
+        <div class="pg-gap"></div>
+        <div class="pg-line"><span class="pg-dot ${step>=1?"on":""}"></span><span>请放入电池并关闭柜门</span>${step===1?`<span class="pg-cd">剩余完成时间 28秒</span>`:""}</div>
+        <div class="pg-gap"></div>
+        <div class="pg-line"><span class="pg-dot ${step>=2?"on":""}"></span><b>3</b><span>号柜门${step>=2?"已打开":"正在打开"}</span></div>
+        <div class="pg-gap"></div>
+        <div class="pg-line"><span class="pg-dot ${step>=2?"on":""}"></span><span>请取出电池并关闭柜门</span></div>
+      </div>
+      ${dualTwo && !done ? `<p class="sl-note">双电 2/2 不预选。柜子读到哪块登记电池就换哪块。</p>` : ""}
+      ${done ? `<button class="pg-ok" data-act="leave">已成功，确认返回</button>${dualTwo?`<button class="pg-ok" style="background:#fff;color:#3B98F7;border:1px solid #3B98F7" data-act="second">继续换第二块</button>`:""}` : `<p class="sl-note">用右侧传感器模拟关门。手机上没有确认。</p>`}
+    </div>`;
+  },
+  stations() {
+    return `<div class="home-map" style="height:100%">
+      <div class="search"><img src="https://file-zr.obs.cn-east-2.myhuaweicloud.com/image/AppIcon/logo.png" alt=""><span>${HOME_LOC.name}</span></div>
+      <div class="rd-root">
+        <div class="rd-mask"></div>
+        <div class="rd">
+          <div class="rd-handle"></div>
+          <div class="rd-title">${S.claimWhich === 2 ? "请前往推荐站点领取第二块电池" : "请前往推荐站点领取电池"}</div>
+          <div class="rd-scroll">
+            ${STATIONS.map((s) => `<button type="button" class="rd-item" data-act="openSt" data-pick="${s.id}">
+              <div class="rd-head"><span class="rd-name">${s.name}${s.id === S.station ? " · 当前" : ""}</span><span class="rd-km">${s.km.toFixed(2)} km</span><span class="rd-nav">➤</span></div>
+              <div class="rd-specs">
+                <div class="rd-spec"><span class="rd-tag bat">60V</span><div class="rd-meta">${s.full}个${s.full ? `<span class="rd-soc">≥80%</span>x${Math.max(1, s.full - 1)}` : `<span class="rd-soc">暂无可用</span>`}</div></div>
+                <div class="rd-spec"><span class="rd-tag slot">空格口</span><div class="rd-meta">${s.empty}个</div></div>
+              </div>
+            </button>`).join("")}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  },
+  station() {
+    const s = STATIONS.find((x) => x.id === S.station) || STATIONS[0];
+    return `<div class="home-map" style="height:100%">
+      <div class="search"><img src="https://file-zr.obs.cn-east-2.myhuaweicloud.com/image/AppIcon/logo.png" alt=""><span>${HOME_LOC.name}</span></div>
+      <div class="rd-mask" style="z-index:4"></div>
+      <div class="sd">
+        <div class="rd-handle"></div>
+        <div class="sd-name">${s.name}</div>
+        <div class="sd-meta">${s.km.toFixed(2)} km  |  ${s.addr}</div>
+        <div class="sd-sec">
+          <div class="sd-sec-h"><b>可用电池数量</b><button type="button" class="sd-link" data-act="siteDetail">查看详情 ›</button></div>
+          <div class="sum">
+            <div><span class="v">60V</span><span class="l">电池型号</span></div>
+            <div><span class="n">${s.full}个</span><span class="l">可用电池</span></div>
+            <div><span class="n">${Math.max(1, s.full - 1)}个</span><span class="l">电量≥80%</span></div>
+          </div>
+        </div>
+        <div class="sd-acts">
+          <button type="button">开始导航</button>
+          <button type="button" data-act="scanClaim">扫一扫</button>
+        </div>
+      </div>
+    </div>`;
+  },
+  siteDetail() {
+    const s = STATIONS.find((x) => x.id === S.station) || STATIONS[0];
+    return `<div class="site-page">
+      <div class="site-banner">站点图片</div>
+      <div class="site-card">
+        <div class="sd-name">${s.name}</div>
+        <div class="sd-meta">📍 ${s.addr}</div>
+      </div>
+      ${Array.from({length: s.cabinets}, (_, i) => `<div class="cab-card">
+        <div class="cab-head"><b>${s.name}${i + 1}号柜</b><button type="button" class="sd-link">查看详情 ›</button></div>
+        <div class="sum">
+          <div><span class="v">60V</span><span class="l">电池型号</span></div>
+          <div><span class="n">${Math.max(1, Math.floor(s.full / s.cabinets))}颗</span><span class="l">可用电池</span></div>
+          <div><span class="n">${Math.max(0, Math.floor(s.empty / s.cabinets) - 1)}颗</span><span class="l">充电中</span></div>
+        </div>
+      </div>`).join("")}
+      <div class="site-foot"><button class="primary" style="margin:0" data-act="scanClaim">开始导航</button></div>
+    </div>`;
+  },
+  scanning() {
+    return `<div class="scan-cam"><div class="scan-box"></div><p>对准换电柜二维码</p><p style="color:#8cb4ff;font-size:12px;margin-top:8px">演示默认扫码成功</p></div>`;
   },
   claim() {
     const u = U();
-    return `<div class="confirm"><div class="box">
-      <div class="row"><span>领取</span><b>${hold()===0?"第一块":"第二块（可选）"}</b></div>
-      <div class="row"><span>领取后持有</span><b>${Math.min(hold()+1, cap())}/${cap()}</b></div>
-      <div class="row"><span>押金</span><b>不另收</b></div>
-    </div>
-    <p style="margin:12px 0;color:#888;font-size:12px">格口打开后，用户关门。电柜发现电池不在格口才绑定。</p></div>`;
+    const dual = u.kind === "dual";
+    const first = hold() === 0;
+    const st = currentStation();
+    const cab = (st ? st.name : "万达广场站") + "1号柜";
+    const which = dual ? (first && !S.claimDone ? "领取第一块电池" : (S.claimDone && hold() >= 2 ? "领取第二块电池" : (first ? "领取第一块电池" : "领取第二块电池"))) : "领取电池";
+    const tip = dual
+      ? (first && !S.claimDone ? "本次领取第一块。额度 0/2→1/2。领完后服务激活（若尚未激活），可继续领第二块或稍后。" : "本次领取第二块。已持有 " + (u.bats || []).join(" / ") + "，只补登记第二块，不另收押金。")
+      : "单电领取：领一块即满额 1/1，没有继续领取第二块。";
+    if (S.claimDone) {
+      const canSecond = dual && hold() === 1;
+      return `<div class="take">
+        <div class="take-h">
+          <div class="row"><span>换电柜名称</span><b>${cab}</b></div>
+          <div class="row"><span>电池规格</span><b>60V电池</b></div>
+          <div class="row"><span>电池编号</span><b>${S.claimBat || (u.bats || []).slice(-1)[0]}</b></div>
+          <div class="row"><span>当前持有</span><b>${dual ? holdText() : (hold() + "/1")}</b></div>
+          ${canSecond ? `<div class="row"><span>本柜可用</span><b>${st.full > 0 ? st.full + " 块" : "暂无"}</b></div>` : ""}
+        </div>
+        <div class="take-ok">领取成功</div>
+        <div class="contact-g">
+          <div>☎</div>
+          <b>别错过低电提醒电话</b>
+          <p>添加到通讯录后，来电更容易识别。</p>
+          <button class="primary" style="margin:0" type="button">添加到通讯录</button>
+          <button class="ghost" data-act="goHome">返回首页</button>
+          ${canSecond ? `<button class="ghost" data-act="claim2">继续领取第二块</button>` : ""}
+        </div>
+      </div>`;
+    }
+    return `<div class="take">
+      <div class="take-h">
+        <div class="row"><span>本次</span><b>${which}</b></div>
+        <div class="row"><span>换电柜名称</span><b>${cab}</b></div>
+        <div class="row"><span>电池规格</span><b>60V电池</b></div>
+        <div class="row"><span>当前持有</span><b>${dual ? holdText() : (hold() + "/1")}</b></div>
+      </div>
+      <div class="take-tip">${tip}</div>
+      <div class="take-steps">
+        <div class="tt">领取电池进度</div>
+        <div class="tk">
+          <div class="left"><div class="circle on"><div class="d"></div></div><div class="ln on"></div></div>
+          <div class="right"><div class="sub"><span>取电格口正在打开</span><span class="blue">格口编号：3</span></div><div class="grey">剩余完成时间 28秒</div></div>
+        </div>
+        <div class="tk">
+          <div class="left"><div class="circle"><div class="d"></div></div></div>
+          <div class="right"><div class="sub"><span>请取出${dual && !first ? "第二块" : ""}电池并关闭柜门</span></div>
+          <div class="grey">${dual && !first ? "关门离柜后首页同时展示两块" : "电柜确认离柜后才绑定"}</div></div>
+        </div>
+      </div>
+    </div>`;
   },
   bats() {
     const u = U();
     const bats = u.bats || [];
-    const returned = u.returned || [];
-    if (!bats.length && !returned.length && !u.refundWait) {
-      return `<div class="confirm"><div class="box"><p style="color:#888;font-size:14px;margin:8px 0">暂无电池。没有登记电池时，退套餐不生成退电记录。</p></div></div>`;
+    if (!bats.length) {
+      return `<div class="mb-page"><div class="rb-empty"><img src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/no-data.png" alt=""><span>暂无电池</span></div>
+        <p class="mb-tip">${u.kind === "dual" ? "已还清全部电池。可领取，或去设置退租。" : "退电请走 设置 → 服务开通与注销 → 退租。"}</p></div>`;
     }
-    const pick = currentPick();
-    return `<div class="confirm">
-      ${bats.map((id) => `<div class="radio ${pick===id?"on":""}" data-act="pick" data-pick="${id}">
-        <div>○ </div><div><b>${id}</b><em>${u.kind==="dual"?("当前持有 " + holdText()):"单电登记电池"}</em></div>
-      </div>`).join("")}
-      ${returned.map((id) => `<div class="radio" style="opacity:.55"><div>✓</div><div><b>${id}</b><em>本批已还入</em></div></div>`).join("")}
-      ${u.refundWait ? `<p style="color:#d4380d;font-size:12px">电池已还清。待商家确认退款。押金仍是一笔。</p>` : ""}
-      ${u.kind==="dual" && hold()===2 && !u.refunding ? `<button class="ghost" data-act="returnOne">退回一块，服务继续</button>` : ""}
-      ${bats.length && !u.frozen ? `<button class="primary" data-act="returnPkg">确认退租</button>` : ""}
-      <p style="margin:10px 4px 0;color:#888;font-size:12px">退电走现有退电流程，还入后不取新电池。一块一条退电记录。</p>
+    const idx = Math.min(S.batIdx || 0, bats.length - 1);
+    const id = bats[idx];
+    const m = batLink(id, idx);
+    const soc = 96 - idx * 5;
+    const dual = u.kind === "dual";
+    return `<div class="mb-page">
+      <div class="mb-soc">
+        <div class="l">电池电量</div>
+        <div class="v">${soc}%</div>
+        <div class="t">更新时间 17:40</div>
+      </div>
+      ${bats.length > 1 ? `<button type="button" class="mb-sw" data-act="nextBat">切换电池</button>` : ""}
+      <div class="mb-info">
+        ${dual ? `<div class="row"><span>当前持有</span><b>${holdText()}${bats.length===2?" · 两块可切换":""}</b></div>` : ""}
+        <div class="row"><span>电池编号</span><b>${m.batteryNo}</b></div>
+        <div class="row"><span>电池二维码</span><b>${m.linkNo}</b></div>
+        <div class="row"><span>通讯板编号</span><b>${m.communicationBoardNo}</b></div>
+        <div class="row"><span>电池位置</span><b>杭州市上城区解放东路18号</b></div>
+        <div class="row"><span>电池版本</span><b>${VER_MAP[m.version] || "v4.0"}</b></div>
+      </div>
+      <p class="mb-tip">1. 系统会自动读取您领取/换出的电池，显示电池电量。
+2. 目前只有v2.0及以上版本电池，支持电量的显示。
+3. 默认展示最新领取电池电量，如您名下有多块电池，请点击切换查看其他电池电量。
+4. 退电入口：设置 → 退租 → 申请退款 → 退电页。${dual ? "双电页标明已退 n/2。" : ""}</p>
+    </div>`;
+  },
+  returnList() {
+    const u = U();
+    const bats = u.bats || [];
+    const dual = u.kind === "dual";
+    const freeze = S.returnFor === "freeze";
+    const returned = u.returned || [];
+    const rows = bats.map((id, i) => ({ id, done: false, i })).concat(returned.map((id, i) => ({ id, done: true, i: bats.length + i })));
+    if (!rows.length) {
+      return `<div class="rb-page rb-empty">
+        <img src="https://resource-zg.obs.cn-east-2.myhuaweicloud.com/QuhuandianMiniWx/no-data.png" alt="">
+        <span>暂无记录</span>
+      </div>`;
+    }
+    const banner = dual
+      ? `<div class="rb-banner"><b>双电退电</b> · <em>${dualReturnProgress()}</em>，当前持有 ${hold()}。一次退一块。${freeze ? "还清后冻结，不退套餐。" : (hold() === 1 ? "可继续退还并退套餐，或持有一块降级。" : "未还清不能退套餐。")}</div>`
+      : `<div class="rb-banner"><b>单电退电</b> · 还入这一块后${freeze ? "冻结服务" : "进入退套餐"}。</div>`;
+    const mask1 = S.returnMask === 1 ? `<div class="mask"><div class="dialog"><div class="txt"><b>确认退租</b>
+      <p>您的换电卡有效期剩余 ${u.days || 0} 天</p>
+      <p>退租电池并退租后，<span style="color:red">服务将无法使用。</span></p>
+    </div><div class="acts"><button data-act="retCancel">取消</button><button data-act="retMask2">确认退租</button></div></div></div>` : "";
+    const mask2 = S.returnMask === 2 ? `<div class="mask"><div class="dialog"><div class="txt"><b>退租再次确认</b>
+      <p>您确定归还电池并退租，<span style="color:red">注销现有换电卡，</span></p>
+      <p>不再使用服务了吗？</p>
+    </div><div class="acts"><button data-act="retGo" style="color:#AABF88">确认退租</button><button data-act="retCancel">取消</button></div></div></div>` : "";
+    const down = dual && hold() === 1 && !freeze ? `<button type="button" class="rb-confirm" style="background:#fff;color:#3B98F7;border:1px solid #3B98F7" data-act="downgrade">套餐降级 · 持有一块</button>` : "";
+    return `<div class="rb-page">
+      ${banner}
+      ${rows.map((row) => {
+        const m = batLink(row.id, row.i);
+        const on = !row.done && S.pick === row.id;
+        return `<label class="rb-row ${row.done ? "off" : ""}"${row.done ? "" : ` data-act="pick" data-pick="${row.id}"`}>
+          <div class="rb-radio"><div class="rb-dot ${row.done ? "dis" : (on ? "on" : "")}"></div></div>
+          <div class="rb-lines">
+            <div class="line">电池二维码：${m.linkNo}</div>
+            <div class="line">电池编号：${m.batteryNo}</div>
+            <div class="line">通讯板编号：${m.communicationBoardNo}</div>
+            <div class="line">电池版本：${VER_MAP[m.version] || ""}</div>
+            ${row.done ? `<div class="line">退租状态：已还入</div>` : ""}
+          </div>
+        </label>`;
+      }).join("")}
+      ${bats.length ? `<button type="button" class="rb-confirm" data-act="retAsk">确认退租</button>` : ""}
+      ${down}
+      ${dual ? "" : mask1 + mask2}
     </div>`;
   },
   returnCab() {
     const u = U();
     const pick = currentPick();
     const pkg = S.returnMode === "package";
-    return `<div class="confirm"><div class="box">
-      <div class="row"><span>归还电池</span><b>${pick || "—"}</b></div>
-      <div class="row"><span>当前持有</span><b>${holdText()}</b></div>
-      <div class="row"><span>本次</span><b>${pkg ? "退套餐第 " + ((u.returned || []).length + 1) + " 条" : "退回一块"}</b></div>
-      <div class="row"><span>押金</span><b>${pkg ? (hold() <= 1 ? "还清后才退那一笔" : "未还清，不退") : "不退"}</b></div>
-    </div>
-    <p style="margin:12px 4px;color:#888;font-size:12px">柜门打开后放入电池并关门。电柜读到登记编号才还入。手机上没有确认。</p></div>`;
+    const m = pick ? batLink(pick, 0) : null;
+    return `<div class="take">
+      <div class="take-h">
+        <div class="row"><span>换电柜名称</span><b>郑依测试换电柜</b></div>
+        <div class="row"><span>电池规格</span><b>60V电池</b></div>
+        <div class="row"><span>电池编号</span><b>${pick || "—"}</b></div>
+        <div class="row"><span>通讯板编号</span><b>${m ? m.communicationBoardNo : "—"}</b></div>
+        <div class="row"><span>本次</span><b>${S.returnFor === "freeze" ? "冻结还入" : (pkg ? "退租还入" : "退电还入")}</b></div>
+      </div>
+      <div class="take-tip">${U().kind === "dual" ? (dualReturnProgress() + "。还入后仍停在退电页。" + (S.returnFor === "freeze" ? "还清后冻结。" : "还清后才退套餐。")) : (S.returnFor === "freeze" ? "还清后冻结，押金不退。" : "还清后进入待退款。")}</div>
+      <div class="take-steps">
+        <div class="tt">${pkg ? "退租电池进度" : "退还电池进度"}</div>
+        <div class="tk">
+          <div class="left"><div class="circle on"><div class="d"></div></div><div class="ln on"></div></div>
+          <div class="right"><div class="sub"><span>还电格口正在打开</span><span class="blue">格口编号：5</span></div><div class="grey">剩余完成时间 28秒</div></div>
+        </div>
+        <div class="tk">
+          <div class="left"><div class="circle"><div class="d"></div></div></div>
+          <div class="right"><div class="sub"><span>请放入电池并关闭柜门</span></div>
+          <div class="grey">电柜读到登记编号才还入</div></div>
+        </div>
+      </div>
+    </div>`;
   }
 };
 
 function bind() {
-  $("back") && ($("back").onclick = () => { S.screen = S.tab || "mine"; S.swap = null; render(); });
+  $("back") && ($("back").onclick = () => {
+    if (S.screen === "siteDetail") { S.screen = "station"; render(); return; }
+    if (S.screen === "returnHub") { S.screen = "settings"; render(); return; }
+    if (S.screen === "refundConfirm") { S.screen = "refundList"; render(); return; }
+    if (S.screen === "refundList") { S.screen = S.returnFor === "freeze" ? "freeze" : "settings"; render(); return; }
+    if (S.screen === "freeze") { S.screen = "mine"; S.tab = "mine"; render(); return; }
+    if (S.screen === "returnCab") { S.screen = "returnList"; render(); return; }
+    if (S.screen === "returnList") { S.screen = "refundConfirm"; render(); return; }
+    if (S.screen === "scanning" && S.scanFor === "swap") { S.scanFor = ""; S.screen = S.tab || "home"; render(); return; }
+    if (S.screen === "station" || S.screen === "claim" || S.screen === "scanning") { S.screen = "stations"; render(); return; }
+    S.screen = S.tab || "mine";
+    S.swap = null;
+    render();
+  });
+  document.querySelectorAll("[data-path]").forEach((b) => b.onclick = () => applyUser(b.dataset.path));
   document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { S.screen = b.dataset.tab; S.tab = b.dataset.tab; render(); });
-  document.querySelectorAll("[data-user]").forEach((b) => b.onclick = () => applyUser(b.dataset.user));
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { S.screen = b.dataset.go; render(); });
   document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => act(b.dataset.act, b.dataset.pick));
+  if (S.screen === "scanning" && !S.scanTimer) {
+    S.scanTimer = setTimeout(() => {
+      S.scanTimer = null;
+      if (S.scanFor === "return") {
+        S.scanFor = "";
+        S.screen = "returnCab";
+        toast("扫码成功");
+        $("log").textContent = "扫柜成功。放入 " + (S.pick || "所选电池") + " 并关门，电柜读到编号才还入。";
+        render();
+        return;
+      }
+      if (S.scanFor === "swap") {
+        S.scanFor = "";
+        S.screen = "swap";
+        toast("扫码成功");
+        $("log").textContent = U().kind === "dual" && hold() >= 2
+          ? "扫柜成功。进入换电服务页。双电 2/2 同时展示两块，不预选。"
+          : "扫柜成功。进入换电服务页，与现网一致。";
+        render();
+        return;
+      }
+      S.claimDone = false;
+      S.screen = "claim";
+      toast("扫码成功");
+      $("log").textContent = hold() === 0 ? "扫柜成功，进入领取第一块电池。" : "扫柜成功，进入领取第二块电池。";
+      render();
+    }, 700);
+  }
 }
 
 function act(name, pick) {
   const u = U();
-  if (name === "scan") {
-    if (u.refunding || u.refundWait) { toast("退套餐中，不能换电"); return; }
+  if (name === "scan" || name === "scanClaim") {
+    if (u.refunding || u.refundWait) { toast("退租中，不能换电"); return; }
     if (u.frozen) { toast("服务已冻结，不能换电"); return; }
-    if (!hold()) { S.screen = "claim"; $("log").textContent = "持有 0 块，扫柜进入领取。"; render(); return; }
-    S.screen = "swap";
-    $("log").textContent = "模拟扫码成功，进入确认换电。";
+    if (u.overdue) { toast("套餐已逾期，请先续费"); return; }
+    if (u.kind === "none") { toast("请先购买套餐"); return; }
+    if (name === "scan" && u.kind === "dual" && hold() === 1 && !u.pending) {
+      S.dialog = `<div class="dialog"><div class="txt"><b>请选择本次操作</b>
+        <p>当前持有 ${holdText()} · ${(u.bats || [])[0] || ""}</p>
+        <p>可以领取第二块电池，也可以换手上这一块。</p>
+      </div><div class="acts"><button data-end>领取第二块电池</button><button data-ok>去换电</button></div></div>`;
+      S.dialogEnd = () => {
+        S.dialog = null; S.dialogEnd = null;
+        S.claimWhich = 2;
+        S.screen = "claim";
+        $("log").textContent = "已选择领取第二块。进入领取页，与第一块不同：只补登记，不另收押金。";
+        render();
+      };
+      S.dialogOk = () => {
+        S.dialog = null; S.dialogEnd = null;
+        S.scanFor = "swap";
+        S.screen = "scanning";
+        $("log").textContent = "已选择换电。扫柜后进入现网换电服务页，只展示这一块。";
+        render();
+      };
+      render();
+      return;
+    }
+    if (name === "scanClaim" || !hold() || (u.kind === "dual" && hold() === 0)) {
+      if (!S.station) S.station = "C";
+      if (name === "scanClaim" && currentStation().full <= 0) {
+        toast("当前电柜暂无可用电池");
+        $("log").textContent = "当前电柜暂无可用电池，请前往其他站点领取。";
+        S.claimWhich = hold() === 0 ? 1 : 2;
+        S.screen = "stations";
+        render();
+        return;
+      }
+      S.claimWhich = hold() === 0 ? 1 : 2;
+      S.screen = "scanning";
+      $("log").textContent = hold() === 0
+        ? (u.kind === "dual" ? "未持有电池，扫柜进入领取第一块。" : "扫柜进入领取电池。")
+        : "打开扫一扫，演示默认扫码成功。";
+      render();
+      return;
+    }
+    if (name === "scanClaim" || (u.kind === "dual" && hold() < cap() && S.claimWhich === 2)) {
+      S.claimWhich = 2;
+      S.screen = "scanning";
+      $("log").textContent = "打开扫一扫，演示默认扫码成功。领取第二块。";
+      render();
+      return;
+    }
+    S.scanFor = "swap";
+    S.screen = "scanning";
+    $("log").textContent = U().kind === "dual" && hold() >= 2
+      ? "打开扫一扫。双电 2/2 进换电服务页，同时展示两块，不预选。"
+      : "打开扫一扫。扫柜后进入现网换电服务页。";
     render();
     return;
   }
-  if (name === "sku-single") { S.dualSku = false; render(); return; }
+  if (name === "openSt") {
+    S.station = pick;
+    S.screen = "station";
+    $("log").textContent = "查看站点 " + (STATIONS.find((x) => x.id === pick) || {}).name + "。可看可领满电、空仓后扫柜。";
+    render();
+    return;
+  }
+  if (name === "siteDetail") {
+    S.screen = "siteDetail";
+    $("log").textContent = "站点详情：柜列表、可用电池、充电中。与现网站点详情页一致。";
+    render();
+    return;
+  }
+  if (name === "openBat") {
+    if (hold() >= 1) { S.batCard = true; render(); }
+    return;
+  }
+  if (name === "closeBat") { S.batCard = false; render(); return; }
+  if (name === "payDetail") { S.payDetail = !S.payDetail; render(); return; }
+  if (name === "swap0") { S.swapPkg = 0; render(); return; }
+  if (name === "swap3") { S.swapPkg = 3; render(); return; }
+  if (name === "goHome") {
+    S.claimDone = false;
+    S.screen = "home"; S.tab = "home";
+    render();
+    return;
+  }
+  if (name === "sku-single") {
+    if (u.kind === "dual") { toast("双电套餐续费不能改成单电"); return; }
+    S.dualSku = false; render(); return;
+  }
   if (name === "sku-dual") { S.dualSku = true; render(); return; }
   if (name === "submitBuy") {
-    if (S.dualSku && u.kind === "none" && u.wl) {
-      S.dialog = `<div class="dialog"><div class="txt"><b>确认购买双电</b>服务费 150 元，押金按现有公式结清一次。买完待激活 0/2。</div><div class="acts"><button data-cancel>取消</button><button data-ok>确认支付</button></div></div>`;
+    if (u.kind === "dual") {
+      const pay = yuan(PRICE.dualMonth);
+      S.dialog = `<div class="dialog"><div class="txt wx">
+        <div class="wx-mark">微信支付</div>
+        <div class="wx-amt">¥${pay}</div>
+        <div class="wx-sub">智格超能 · 续费双电套餐 30 天</div>
+      </div><div class="acts"><button data-cancel>取消</button><button data-ok>确认支付</button></div></div>`;
       S.dialogOk = () => {
-        USERS["d-zero"].bats = [];
-        S.user = "d-zero";
+        u.days = (u.days || 0) + 30;
+        if (u.validEnd) {
+          const d = new Date(String(u.validEnd).replace(/-/g, "/") + " 00:00:00");
+          if (!isNaN(d.getTime())) {
+            d.setDate(d.getDate() + 30);
+            u.validEnd = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+          }
+        }
+        S.dialog = `<div class="dialog"><div class="txt"><b>续费成功</b>
+          <p>仍是双电套餐，持有 ${holdText()}，上限不变。</p>
+          <p>剩余 ${u.days} 天。押金不另收。</p>
+        </div><div class="acts"><button data-ok>完成</button></div></div>`;
+        S.dialogOk = () => { S.dialog = null; S.screen = "mine"; S.tab = "mine"; render(); };
+        $("log").textContent = "双电续费完成。同一份协议延长 30 天，已登记电池不变。";
+        render();
+      };
+      render();
+      return;
+    }
+    if (u.kind === "single" || u.kind === "count") {
+      S.dialog = `<div class="dialog"><div class="txt"><b>微信支付</b><p>续费单电套餐 ¥${yuan(PRICE.singleMonth)}，押金已结清。</p></div><div class="acts"><button data-cancel>取消</button><button data-ok>确认支付</button></div></div>`;
+      S.dialogOk = () => {
+        if (u.kind === "count") u.freq = (u.freq || 0) + 30;
+        else u.days = (u.days || 0) + 31;
         S.dialog = null;
-        S.screen = "mine";
-        $("log").textContent = "直接购买完成。待激活 0/2。押金只结清一次。";
+        S.screen = "mine"; S.tab = "mine";
+        toast("续费成功");
+        $("log").textContent = "单电续费完成。仍是单电，升级双电请走「我的」。";
+        render();
+      };
+      render();
+      return;
+    }
+    if (u.kind === "none" && (!S.dualSku || !u.wl)) {
+      const svc = PRICE.singleMonth;
+      const dep = PRICE.singleDeposit;
+      S.dialog = `<div class="dialog"><div class="txt wx">
+        <div class="wx-mark">微信支付</div>
+        <div class="wx-amt">¥${yuan(svc + dep)}</div>
+        <div class="wx-sub">服务费 ¥${yuan(svc)} · 押金 ¥${yuan(dep)}</div>
+      </div><div class="acts"><button data-cancel>取消</button><button data-ok>确认支付</button></div></div>`;
+      S.dialogOk = () => {
+        u.kind = "single";
+        u.pending = true;
+        u.days = 31;
+        u.sku = "60V换电月卡";
+        u.serviceNo = "SA" + Date.now().toString().slice(-12);
+        S.dialog = `<div class="dialog"><div class="txt"><b>服务已开通</b><p>单电套餐，额度 0/1。可以去领取电池。</p></div><div class="acts"><button data-end>稍后</button><button data-ok>领取电池</button></div></div>`;
+        S.dialogOk = () => { S.dialog = null; S.dialogEnd = null; S.screen = "stations"; render(); };
+        S.dialogEnd = () => { S.dialog = null; S.dialogEnd = null; S.screen = "mine"; S.tab = "mine"; render(); };
+        $("log").textContent = "单电购买完成。非白名单没有双电 SKU。押金结清一次。";
+        render();
+      };
+      render();
+      return;
+    }
+    if (S.dualSku && u.kind === "none" && u.wl) {
+      S.dialog = `<div class="dialog"><div class="txt wx">
+        <div class="wx-mark">微信支付</div>
+        <div class="wx-amt">¥${yuan(PRICE.dualMonth + PRICE.dualDeposit)}</div>
+        <div class="wx-sub">服务费 ¥${yuan(PRICE.dualMonth)} · 押金 ¥${yuan(PRICE.dualDeposit)}</div>
+      </div><div class="acts"><button data-cancel>取消</button><button data-ok>确认支付</button></div></div>`;
+      S.dialogOk = () => {
+        u.kind = "dual";
+        u.pending = true;
+        u.days = 30;
+        u.bats = [];
+        u.sku = "60V双电池换电月卡";
+        u.serviceNo = "SA" + Date.now().toString().slice(-12);
+        S.dialog = `<div class="dialog"><div class="txt"><b>服务已开通</b><p>可以去领取电池。额度 0/2，领取第一块后激活。</p></div><div class="acts"><button data-end>稍后</button><button data-ok>领取电池</button></div></div>`;
+        S.dialogOk = () => { S.dialog = null; S.dialogEnd = null; S.screen = "stations"; $("log").textContent = "支付完成。弹出附近站点，按距离倒序。"; render(); };
+        S.dialogEnd = () => { S.dialog = null; S.dialogEnd = null; S.screen = "mine"; S.tab = "mine"; $("log").textContent = "服务已开通。待激活 0/2。可在「我的」再点领取电池。"; render(); };
+        $("log").textContent = "微信支付完成。服务已开通，可以去领取电池。";
         render();
       };
       render();
@@ -700,32 +1870,84 @@ function act(name, pick) {
   }
   if (name === "upgrade") {
     const empty = !hold();
-    const remain = empty ? 30 : (u.days || 20);
-    const diff = yuan(upgradeDiff(remain));
-    const pay = yuan(upgradePay(remain));
-    S.dialog = `<div class="dialog"><div class="txt"><b>升级为双电</b>
-      <p>单电月卡 100.00 元，双电月卡 150.00 元。</p>
-      <p>${empty ? "待激活未使用，按购买 30 天计。" : "已使用 10 天，剩余 " + remain + " 天。"}</p>
-      <p>差价 (150.00−100.00)÷30×${remain} = ${diff} 元</p>
-      <p>补押金 100.00 元。本次实付 ${pay} 元。</p>
-      <p>${empty ? "升级后仍待激活 0/2。" : "原电池留下，变成 1/2。"}</p>
+    const remain = remainDays(u);
+    const used = empty ? 0 : 10;
+    const diff = upgradeDiff(remain);
+    const top = depositTopUp();
+    const pay = upgradePay(remain);
+    const bat = empty ? "未持有电池" : ((u.bats || [])[0] || "—");
+    const sku = u.sku || "60V换电月卡";
+    S.dialog = `<div class="dialog wide"><div class="txt">
+      <b>升级为双电</b>
+      <div class="up-now">
+        <div>当前套餐 <strong>${sku}</strong></div>
+        <div>服务协议 <em>${u.serviceNo || "SA20261127103822"}</em></div>
+        <div>电池 ${bat} · ${u.model || "60V"}</div>
+        <div>${empty ? "待激活，按购买 " + remain + " 天计差价" : "已用 " + used + " 天，剩余 " + remain + " 天 · " + (u.validBegin || "2026-11-27") + "—" + (u.validEnd || "2026-12-27")}</div>
+      </div>
+      <table class="cmp">
+        <thead><tr><th></th><th><span class="pill s">▣ 单电</span></th><th></th><th><span class="pill d">▣▣ 双电</span></th></tr></thead>
+        <tbody>
+          <tr><td>持有上限</td><td>1 块</td><td class="arr">→</td><td>2 块</td></tr>
+          <tr><td>月费</td><td>¥${yuan(PRICE.singleMonth)}</td><td class="arr">→</td><td>¥${yuan(PRICE.dualMonth)}</td></tr>
+          <tr><td>押金</td><td>¥${yuan(PRICE.singleDeposit)} 已缴</td><td class="arr">→</td><td>¥${yuan(PRICE.dualDeposit)} 双电应付</td></tr>
+          <tr><td>套餐差价</td><td>—</td><td class="arr">→</td><td>¥${yuan(diff)}</td></tr>
+          <tr><td>补押金</td><td>—</td><td class="arr">→</td><td>¥${yuan(top)}</td></tr>
+        </tbody>
+      </table>
+      <div class="up-fm">(${yuan(PRICE.dualMonth)}−${yuan(PRICE.singleMonth)})÷30×${remain} = ${yuan(diff)}。补押金 max(0, ${yuan(PRICE.dualDeposit)}−${yuan(PRICE.singleDeposit)}) = ${yuan(top)}。</div>
+      <div class="up-pay"><span>升级需额外支付</span><b>¥${yuan(pay)}</b></div>
     </div>
-      <div class="acts"><button data-cancel>取消</button><button data-ok>确认支付</button></div></div>`;
+      <div class="acts"><button data-cancel>取消</button><button data-ok>微信支付 ¥${yuan(pay)}</button></div></div>`;
     S.dialogOk = () => {
-      S.dialog = null;
-      if (empty) applyUser("d-zero");
-      else {
-        USERS["d-one"].bats = u.bats.slice();
-        applyUser("d-one");
-      }
-      $("log").textContent = "升级完成。旧服务协议订单已完结，新建一笔。";
+      S.dialog = `<div class="dialog"><div class="txt wx">
+        <div class="wx-mark">微信支付</div>
+        <div class="wx-amt">¥${yuan(pay)}</div>
+        <div class="wx-sub">智格超能 · 升级双电套餐</div>
+        <p style="margin-top:10px">商户单号 420000${String(Date.now()).slice(-10)}</p>
+      </div><div class="acts"><button data-cancel>取消</button><button data-ok>确认支付</button></div></div>`;
+      S.dialogOk = () => {
+        u.kind = "dual";
+        u.sku = "60V双电池换电月卡";
+        if (empty) u.pending = true;
+        const held = (u.bats || []).length;
+        const success = empty
+          ? "已升级为双电，当前持有 0/2。可以去领取电池，领第一块后激活。"
+          : "已升级为双电，当前持有 1/2。可以领取第二块电池，也可以稍后。";
+        S.dialog = `<div class="dialog"><div class="txt"><b>支付成功</b>
+          <p>${success}</p>
+          <p style="color:#888;font-size:12px">旧服务协议已完结，已生成新协议。</p>
+        </div><div class="acts"><button data-end>稍后</button><button data-act="claimNow">${empty ? "立即领取" : "立即领取第二块电池"}</button></div></div>`;
+        S.dialogEnd = () => {
+          S.dialog = null; S.dialogEnd = null;
+          S.screen = "home"; S.tab = "home";
+          S.claimWhich = held ? 2 : 1;
+          $("log").textContent = empty
+            ? "稍后领取。首页提示还可以领取两块电池。扫一扫默认进领取第一块。"
+            : "稍后领取。首页提示还可以领取一块电池。「我的」有领取第二块。";
+          render();
+        };
+        S.dialogOk = () => act("claimNow");
+        $("log").textContent = "微信支付完成。" + success;
+        render();
+      };
+      render();
     };
     render();
     return;
   }
   if (name === "bats") {
     S.pick = currentPick();
+    S.batIdx = Math.max(0, (U().bats || []).indexOf(S.pick));
     S.screen = "bats";
+    render();
+    return;
+  }
+  if (name === "nextBat") {
+    const bats = U().bats || [];
+    if (bats.length < 2) return;
+    S.batIdx = ((S.batIdx || 0) + 1) % bats.length;
+    S.pick = bats[S.batIdx];
     render();
     return;
   }
@@ -734,44 +1956,250 @@ function act(name, pick) {
     render();
     return;
   }
-  if (name === "returnOne") {
-    if (u.kind !== "dual" || hold() !== 2) { toast("只有双电持有 2/2 才能只退回一块"); return; }
-    S.returnMode = "one";
-    S.pick = currentPick();
-    S.dialog = `<div class="dialog"><div class="txt"><b>退回一块</b>
-      <p>还入 ${S.pick}，不取新电池。</p>
-      <p>生成这一块的一条退电记录。持有变为 1/2。有效期不变，押金不退。之后可以再领第二块。</p>
-    </div><div class="acts"><button data-cancel>取消</button><button data-ok>去还电</button></div></div>`;
-    S.dialogOk = () => { S.dialog = null; S.screen = "returnCab"; render(); };
-    render();
+  if (name === "returnBat" || name === "returnOne") {
+    S.returnFor = "refund";
+    act("returnPkg");
     return;
   }
   if (name === "returnPkg") {
-    if (!hold()) { toast("没有登记电池"); return; }
-    S.returnMode = "package";
+    if (u.frozen) { toast("服务已冻结"); return; }
+    if (u.kind === "none") { toast("暂未开通服务"); return; }
+    if (u.refundWait) { toast("退款中"); return; }
+    S.returnFor = S.returnFor === "freeze" ? "freeze" : "refund";
+    S.returnMode = u.kind === "dual" ? "one" : "package";
+    S.pick = (u.bats || [])[0] || "";
+    S.returnMask = 0;
+    S.screen = "refundList";
+    $("log").textContent = S.returnFor === "freeze"
+      ? "冻结与退租共用申请退款。确认后进入退电页，双电标明已退 n/2。"
+      : "设置 → 退租 → 申请退款。确认后退电页区分单电/双电。";
+    render();
+    return;
+  }
+  if (name === "refundGo") {
+    S.screen = "refundConfirm";
+    $("log").textContent = S.returnFor === "freeze"
+      ? "确认冻结前退电。须还清全部登记电池。"
+      : "确认退款后进入退电页。";
+    render();
+    return;
+  }
+  if (name === "refundOk") {
+    if (!hold()) {
+      if (S.returnFor === "freeze") { act("doFreeze"); return; }
+      act("endPkg");
+      return;
+    }
+    S.returnMode = u.kind === "dual" ? "one" : "package";
+    S.pick = (u.bats || [])[0] || "";
+    S.screen = "returnList";
+    $("log").textContent = u.kind === "dual"
+      ? ("退电页 · 双电 " + dualReturnProgress() + "。一次退一块。")
+      : "退电页 · 单电。选择电池后确认退租。";
+    render();
+    return;
+  }
+  if (name === "freezeAsk") {
+    if (u.kind === "none") { toast("暂未开通服务"); return; }
+    if (u.frozen) { toast("服务已冻结"); return; }
+    if (!hold()) {
+      S.dialog = `<div class="dialog"><div class="txt"><b>确认是否冻结服务？</b>
+        <p>无登记电池，确认后立即冻结。押金不退。</p>
+      </div><div class="acts"><button data-cancel>取消</button><button data-ok>冻结服务</button></div></div>`;
+      S.dialogOk = () => { S.dialog = null; act("doFreeze"); };
+      render();
+      return;
+    }
+    S.dialog = `<div class="dialog"><div class="txt"><b>确认是否冻结服务？</b>
+      <p>须归还全部电池后自动冻结。</p>
+      <p>${u.kind === "dual" ? "双电当前持有 " + holdText() + "，与退租共用退电页。" : "请先还入手里这块电池。"}</p>
+    </div><div class="acts"><button data-cancel>取消</button><button data-ok>还电并冻结服务</button></div></div>`;
+    S.dialogOk = () => {
+      S.dialog = null;
+      S.returnFor = "freeze";
+      S.screen = "refundList";
+      $("log").textContent = "冻结走申请退款 → 退电页。还清后冻结，不退套餐。";
+      render();
+    };
+    render();
+    return;
+  }
+  if (name === "doFreeze") {
+    u.frozen = true;
+    u.freezeDays = u.days || 0;
+    u.remainFreezeDays = u.remainFreezeDays || 5;
+    u.bats = [];
+    S.returnFor = "";
+    S.screen = "freeze";
+    toast("当前服务冻结成功");
+    $("log").textContent = "已冻结。持有 0/" + dualCap() + "。不能换电。押金不退。解冻后再领。";
+    render();
+    return;
+  }
+  if (name === "unfreeze") {
+    u.frozen = false;
+    S.claimWhich = 1;
+    S.screen = "stations";
+    S.tab = "home";
+    $("log").textContent = "已解冻。去领取电池，不保留冻结前编号。";
+    render();
+    return;
+  }
+  if (name === "returnLast") {
+    if (u.kind !== "dual" || hold() !== 1) { toast("当前不是待退还的最后一块"); return; }
+    S.returnMode = "one";
     S.pick = currentPick();
-    S.dialog = `<div class="dialog"><div class="txt"><b>确认退租</b>
-      <p>退租后服务将无法使用。</p>
-      <p>${u.kind==="dual" && hold()===2 ? "双电须还清两块。一块一条退电记录。只还一块时押金不退。" : "还入后进入待商家确认退款。"}</p>
+    S.dialog = `<div class="dialog"><div class="txt"><b>确认退还最后一块</b>
+      <p>还入 ${S.pick}。还清后进入退套餐，服务注销。</p>
+    </div><div class="acts"><button data-cancel>取消</button><button data-ok>去还电</button></div></div>`;
+    S.dialogOk = () => { S.dialog = null; S.scanFor = "return"; S.screen = "scanning"; render(); };
+    render();
+    return;
+  }
+  if (name === "endPkg") {
+    S.dialog = `<div class="dialog"><div class="txt"><b>确认退套餐</b>
+      <p>登记电池已还清。退租后注销换电卡，<span style="color:red">服务将无法使用。</span></p>
+      <p>押金待商家确认后退回购买时那一笔。</p>
     </div><div class="acts"><button data-cancel>取消</button><button data-ok>确认退租</button></div></div>`;
-    S.dialogOk = () => { S.dialog = null; S.screen = "returnCab"; render(); };
+    S.dialogOk = () => {
+      S.dialog = null;
+      u.refundWait = true;
+      u.refunding = false;
+      u.pending = false;
+      u.bats = [];
+      S.screen = "mine";
+      $("log").textContent = "已申请退套餐。待商家确认退款。押金仍是购买时那一笔。";
+      render();
+    };
+    render();
+    return;
+  }
+  if (name === "downgrade") {
+    if (S.returnFor === "freeze") { toast("冻结退电不能降级"); return; }
+    if (u.kind !== "dual" || hold() !== 1) { toast("持有一块双电才能降级"); return; }
+    const remain = remainDays(u);
+    const diff = upgradeDiff(remain);
+    const depBack = depositRefund();
+    const refund = downgradeRefund(remain);
+    S.dialog = `<div class="dialog wide"><div class="txt">
+      <b>套餐降级</b>
+      <div class="up-now">
+        <div>当前套餐 <strong>${u.sku || "60V双电池换电月卡"}</strong></div>
+        <div>电池 ${(u.bats || [])[0] || "—"} · 持有 1/2</div>
+        <div>剩余 ${remain} 天 · ${u.validBegin || "2026-11-27"}—${u.validEnd || "2026-12-27"}</div>
+      </div>
+      <table class="cmp">
+        <thead><tr><th></th><th><span class="pill d">▣▣ 双电</span></th><th></th><th><span class="pill s">▣ 单电</span></th></tr></thead>
+        <tbody>
+          <tr><td>持有上限</td><td>2 块</td><td class="arr">→</td><td>1 块</td></tr>
+          <tr><td>月费</td><td>¥${yuan(PRICE.dualMonth)}</td><td class="arr">→</td><td>¥${yuan(PRICE.singleMonth)}</td></tr>
+          <tr><td>押金</td><td>¥${yuan(PRICE.dualDeposit)} 已缴</td><td class="arr">→</td><td>¥${yuan(PRICE.singleDeposit)}${depBack > 0 ? " · 退多余" : ""}</td></tr>
+          <tr><td>退套餐差价</td><td>—</td><td class="arr">→</td><td>¥${yuan(diff)}</td></tr>
+          <tr><td>退多余押金</td><td>—</td><td class="arr">→</td><td>¥${yuan(depBack)}</td></tr>
+        </tbody>
+      </table>
+      <div class="up-fm">套餐差价 (${yuan(PRICE.dualMonth)}−${yuan(PRICE.singleMonth)})÷30×${remain} = ${yuan(diff)}。多余押金 max(0, ${yuan(PRICE.dualDeposit)}−${yuan(PRICE.singleDeposit)}) = ${yuan(depBack)}。合计原路退回 ${yuan(refund)}。</div>
+      <div class="up-pay"><span>将原路退回</span><b>¥${yuan(refund)}</b></div>
+    </div>
+      <div class="acts"><button data-cancel>取消</button><button data-ok>确认降级</button></div></div>`;
+    S.dialogOk = () => {
+      u.kind = "single";
+      u.sku = "60V换电月卡";
+      u.pending = false;
+      S.dialog = `<div class="dialog"><div class="txt"><b>降级成功</b>
+        <p>已改为单电。持有 1/1。套餐差价 ¥${yuan(diff)}${depBack > 0 ? " + 多余押金 ¥" + yuan(depBack) : ""}，合计 ¥${yuan(refund)} 原路退回。有效期不变。</p>
+      </div><div class="acts"><button data-ok>知道了</button></div></div>`;
+      S.dialogOk = () => { S.dialog = null; S.screen = "mine"; S.tab = "mine"; render(); };
+      $("log").textContent = "套餐降级完成。双电→单电。差价 ¥" + yuan(diff) + (depBack > 0 ? "，多余押金 ¥" + yuan(depBack) : "，押金相同不退") + "，合计退 ¥" + yuan(refund) + "（剩余 " + remain + " 天）。";
+      render();
+    };
+    render();
+    return;
+  }
+  if (name === "retAsk") {
+    if (!S.pick || !(u.bats || []).includes(S.pick)) {
+      toast("请选择要退租的电池!");
+      return;
+    }
+    if (u.kind === "dual") {
+      S.dialog = `<div class="dialog"><div class="txt"><b>确认退租</b>
+        <p>还入 ${S.pick}，不取新电池。</p>
+        <p>${dualReturnProgress()}。${hold() > 1 ? "还入后仍停在退电页。" : (S.returnFor === "freeze" ? "还清后冻结。" : "还清后进入退套餐。")}</p>
+      </div><div class="acts"><button data-cancel>取消</button><button data-ok>去还电</button></div></div>`;
+      S.dialogOk = () => { S.dialog = null; S.scanFor = "return"; S.screen = "scanning"; render(); };
+      render();
+      return;
+    }
+    if ((u.days || 0) > 0) { S.returnMask = 1; render(); return; }
+    S.scanFor = "return";
+    S.screen = "scanning";
+    render();
+    return;
+  }
+  if (name === "retCancel") { S.returnMask = 0; render(); return; }
+  if (name === "retMask2") { S.returnMask = 2; render(); return; }
+  if (name === "retGo") {
+    S.returnMask = 0;
+    S.scanFor = "return";
+    S.screen = "scanning";
+    $("log").textContent = "订单已创建。演示默认扫柜成功，进入还入格口。";
+    render();
+    return;
+  }
+  if (name === "claim2" && S.screen === "claim" && S.claimDone) {
+    if (u.refunding || u.refundWait) { toast("退租中，不能领取"); return; }
+    if (u.frozen) { toast("服务已冻结，不能领取"); return; }
+    if (u.overdue) { toast("套餐已逾期，请先续费"); return; }
+    const st = currentStation();
+    if (st.full > 0) {
+      S.claimDone = false;
+      S.claimWhich = 2;
+      S.claimBat = "";
+      S.screen = "claim";
+      $("log").textContent = "本柜仍有可用电池（" + st.full + " 块）。直接进入领取第二块，不再扫柜。";
+      render();
+      return;
+    }
+    toast("当前电柜暂无可用电池");
+    S.claimDone = false;
+    S.claimWhich = 2;
+    S.screen = "stations";
+    $("log").textContent = "当前电柜暂无可用电池，推荐去其他站点领取。";
+    render();
+    return;
+  }
+  if (name === "claimNow") {
+    S.dialog = null;
+    S.dialogEnd = null;
+    S.claimWhich = hold() === 0 ? 1 : 2;
+    S.tab = "home";
+    S.screen = "stations";
+    $("log").textContent = S.claimWhich === 2
+      ? "支付完成。弹出附近推荐站点，领取第二块电池。"
+      : "支付完成。弹出附近推荐站点，领取第一块电池。";
     render();
     return;
   }
   if (name === "claim" || name === "claim2") {
-    if (u.refunding || u.refundWait) { toast("退套餐中，不能领取"); return; }
+    if (u.refunding || u.refundWait) { toast("退租中，不能领取"); return; }
     if (u.frozen) { toast("服务已冻结，不能领取"); return; }
-    S.screen = "claim";
+    if (u.overdue) { toast("套餐已逾期，请先续费"); return; }
+    S.claimDone = false;
+    S.claimWhich = name === "claim2" || hold() === 1 ? 2 : 1;
+    S.screen = "stations";
+    $("log").textContent = S.claimWhich === 2 ? "领取第二块：先看附近站点，再扫柜。领取页与第一块不同。" : "领取电池：先弹出附近站点列表。";
     render();
     return;
   }
   if (name === "askSwap") {
-    S.dialog = `<div class="dialog"><div class="txt"><b>是否确认换电？</b></div><div class="acts"><button data-cancel>取消</button><button data-ok>确认</button></div></div>`;
+    S.dialog = `<div class="dialog"><div class="txt"><b>是否确认换电?</b></div><div class="acts"><button data-cancel>取消</button><button data-ok>确认</button></div></div>`;
     S.dialogOk = () => {
       S.dialog = null;
-      S.swap = { step: 0, visit: "V" + Date.now().toString().slice(-6), orders: 0 };
+      S.swap = { step: 0, visit: "V" + Date.now().toString().slice(-6), orders: 0, orderNo: "SW20261217" + String(Date.now()).slice(-6) };
       S.screen = "progress";
-      $("log").textContent = "确认换电。柜门打开。持有 " + holdText() + " 时不预选电池。";
+      $("log").textContent = U().kind === "dual" && hold() >= 2
+        ? "确认换电。进入完成进度。双电 2/2 不预选，柜子读到哪块换哪块。"
+        : "确认换电。进入完成进度页，与现网一致。";
       render();
     };
     render();
@@ -808,70 +2236,92 @@ function finishReturn() {
   });
   const nextBats = u.bats.filter((id) => id !== pick);
   const nextReturned = (u.returned || []).concat(pick);
-  if (S.returnMode === "one") {
-    USERS["d-one"].bats = nextBats;
-    USERS["d-one"].pending = false;
-    USERS["d-one"].refunding = false;
-    USERS["d-one"].returned = [];
-    S.user = "d-one";
-    location.hash = "d-one";
-    S.pick = nextBats[0] || "";
-    S.screen = "mine";
-    S.returnMode = "";
-    $("log").textContent = pick + " 已还入。一条退电记录。持有 1/2。押金不退，服务继续。之后可再领第二块。";
-    render();
-    return;
-  }
-  if (nextBats.length > 0) {
-    USERS["d-returning"].bats = nextBats;
-    USERS["d-returning"].returned = nextReturned;
-    S.user = "d-returning";
-    location.hash = "d-returning";
-    S.pick = nextBats[0];
-    S.returnMode = "package";
-    S.screen = "bats";
-    $("log").textContent = pick + " 已还入。本批还有电池未还。持有 " + nextBats.length + "/2。押金不退。";
-    render();
-    return;
-  }
-  if (u.kind === "dual") {
-    USERS["d-refund"].bats = [];
-    USERS["d-refund"].returned = nextReturned;
-    S.user = "d-refund";
-    location.hash = "d-refund";
-    S.screen = "mine";
-    S.returnMode = "";
-    $("log").textContent = pick + " 已还入。登记电池已还清。待商家确认退款。押金仍是购买时那一笔。";
-    render();
-    return;
-  }
-  u.bats = [];
+  u.bats = nextBats;
   u.returned = nextReturned;
-  u.refundWait = true;
-  S.screen = "mine";
-  S.returnMode = "";
-  $("log").textContent = pick + " 已还入。一条退电记录。待商家确认退款。";
-  render();
+  S.pick = nextBats[0] || "";
+  S.batIdx = 0;
+  if (nextBats.length > 0) {
+    u.refunding = false;
+    S.screen = "returnList";
+    $("log").textContent = pick + " 已还入。" + (u.kind === "dual" ? dualReturnProgress() + "。继续退电或套餐降级。" : "还有电池未还。");
+    render();
+    return;
+  }
+  if (S.returnFor === "freeze") {
+    act("doFreeze");
+    $("log").textContent = pick + " 已还入。登记电池已还清，服务已冻结。";
+    return;
+  }
+  u.refunding = false;
+  act("endPkg");
+  $("log").textContent = pick + " 已还入。登记电池已还清，请确认退套餐。";
 }
 
 function takeOne() {
   const u = U();
   if (u.frozen) { toast("服务已冻结，不能领取"); return; }
-  const next = "BT" + String(1000 + S.seq++).slice(-4);
+  const next = nextBatNo();
   u.bats = (u.bats || []).concat(next);
   if (u.pending) u.pending = false;
-  S.screen = "mine";
-  if (u.kind === "dual" && u.bats.length === 1) {
-    USERS["d-one"].bats = u.bats.slice();
-    USERS["d-one"].pending = false;
-    S.user = "d-one";
-  } else if (u.kind === "dual" && u.bats.length >= 2) {
-    USERS["d-two"].bats = u.bats.slice();
-    USERS["d-two"].pending = false;
-    S.user = "d-two";
-  }
-  $("log").textContent = "关门后电池已离柜，绑定 " + next + "。持有 " + holdText() + "。" + (hold()===1 && U().kind==="dual" ? "第一块领取完成，服务开始。" : "");
+  consumeCabinet();
+  S.claimDone = true;
+  S.claimBat = next;
+  S.pick = next;
+  const left = currentStation().full;
+  $("log").textContent = u.kind === "dual" && u.bats.length === 1
+    ? "关门离柜，绑定第一块 " + next + "。当前 1/2。本柜剩余可用 " + left + " 块。" + (left ? "可继续领取第二块。" : "本柜已无可用电池，继续领取将推荐其他站点。")
+    : (u.kind === "dual" && u.bats.length >= 2
+      ? "第二块 " + next + " 已绑定。领取成功，首页将展示两块。"
+      : "关门后电池已离柜，绑定 " + next + "。领取成功。");
   render();
+}
+
+function fitHomeMap() {
+  if (!window._homeMap) return;
+  window._homeMap.invalidateSize({ animate: false });
+}
+function paintHomeMap() {
+  const layer = $("mapLayer");
+  const tiles = $("mapTiles");
+  const mapScreens = ["home", "stations", "station"];
+  const on = mapScreens.includes(S.screen);
+  layer.classList.toggle("show", on);
+  layer.classList.toggle("on-tab", S.screen === "home" || S.screen === "stations");
+  $("screen").classList.toggle("map-clear", on);
+  if (!on) return;
+  const afterShow = function () {
+    if (window._homeMap) {
+      fitHomeMap();
+      requestAnimationFrame(fitHomeMap);
+      setTimeout(fitHomeMap, 80);
+      setTimeout(fitHomeMap, 280);
+      return;
+    }
+    if (!window.L || !tiles) {
+      tiles.style.backgroundImage = "url(https://staticmap.openstreetmap.de/staticmap.php?center=" + HOME_LOC.lat + "," + HOME_LOC.lng + "&zoom=16&size=750x1334)";
+      tiles.style.backgroundSize = "cover";
+      tiles.style.backgroundPosition = "center";
+      return;
+    }
+    window._homeMap = L.map(tiles, {
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+      tap: false
+    }).setView([HOME_LOC.lat, HOME_LOC.lng], 16);
+    L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", {
+      subdomains: "1234",
+      maxZoom: 18
+    }).addTo(window._homeMap);
+    requestAnimationFrame(fitHomeMap);
+    setTimeout(fitHomeMap, 80);
+    setTimeout(fitHomeMap, 280);
+  };
+  requestAnimationFrame(afterShow);
 }
 
 function paintSensor() {
@@ -882,7 +2332,7 @@ function paintSensor() {
     $("sStay").onclick = () => { toast("格口未读到电池，未还入"); $("log").textContent = "关门后格口没有这块登记电池，退电未完成。"; };
     return;
   }
-  if (S.screen === "claim") {
+  if (S.screen === "claim" && !S.claimDone) {
     box.innerHTML = `<h2>柜门传感器</h2><button type="button" id="sOut">关门，电池已离柜</button><button type="button" id="sStay">关门，电池仍在柜</button>`;
     $("sOut").onclick = takeOne;
     $("sStay").onclick = () => { toast("电池仍在柜，未绑定"); $("log").textContent = "格口仍检测到电池，不绑定。"; };
@@ -897,7 +2347,7 @@ function paintSensor() {
       $("sOut").onclick = () => {
         S.swap.step = 2;
         S.swap.orders = (S.swap.orders || 0) + 1;
-        const out = "BT" + String(1000 + S.seq++).slice(-4);
+        const out = nextBatNo();
         const u = U();
         if (u.bats.length) u.bats[0] = out;
         $("log").textContent = "取出新电池 " + out + "。第 " + S.swap.orders + " 张换电订单完成。";
@@ -911,10 +2361,11 @@ function paintSensor() {
 
 const hash = (location.hash || "").replace("#", "");
 if (hash === "upgrade") applyUser("s-held");
+else if (hash === "s2" || hash === "upgrade-s2") applyUser("s2");
 else if (hash === "upgrade-empty") applyUser("s-empty");
 else if (hash === "d-frozen-one" || hash === "d-frozen-two") applyUser("d-frozen");
 else if (USERS[hash]) applyUser(hash);
-else applyUser("d-two");
+else applyUser("s1");
 </script>
 </body>
 </html>

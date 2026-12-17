@@ -13,6 +13,7 @@
     header { grid-column: 1 / -1; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
     header b { font-size: 16px; }
     header span { color: var(--muted); font-size: 12px; }
+    header a { color: var(--blue); font-size: 13px; text-decoration: none; margin-left: 16px; }
     nav { background: var(--side); color: #bfcbd9; overflow: auto; padding: 8px 0 24px; }
     nav h2 { margin: 14px 16px 6px; font-size: 12px; color: #6b7785; font-weight: 600; }
     nav button { display: block; width: 100%; text-align: left; background: transparent; color: inherit; border: 0; padding: 9px 18px; cursor: pointer; }
@@ -67,7 +68,10 @@
 <body>
 <div class="app">
   <header>
-    <b>智格超能</b>
+    <div>
+      <b>智格超能</b>
+      <a href="../index.html">← 文档入口</a>
+    </div>
     <span>演示页结构与正式后台一致</span>
   </header>
   <nav id="nav"></nav>
@@ -106,9 +110,11 @@ const DB = {
     { id: "CO20261101003", time: "2026-11-01 11:20", user: "u3", commodity: "48V双电月卡", spec: "48V", price: "149.00", qty: 1, days: 30, payable: "449.00", paid: "149.00", depositPay: "0.00", depositNote: "组织抵扣后无需补押金", pkg: "双电池", cap: 2, status: "已支付", payTime: "2026-11-01 11:20", pay: "微信支付" }
   ],
   serviceOrders: [
-    { id: "170847742008110011", subType: "换电卡", orderType: "服务购买", start: "2026-12-08 10:06:00", days: "30天", user: "u8", source: "智格", swapPackage: "0", status: "已完结", original: "90.00", deposit: "200.00", total: "290.00", urgency: "", payTime: "2026-12-08 10:06:12", pay: "微信支付", serial: "4200001608", operate: "2026-12-16 10:06:40", note: "升级双电后完结。电池不退，不产生退款单。" },
-    { id: "170847742016120021", subType: "换电卡", orderType: "服务购买", start: "2026-12-16 10:06:40", days: "10天", user: "u8", source: "智格", swapPackage: "0", status: "已付款", original: "50.00", deposit: "100.00", total: "120.00", urgency: "", payTime: "2026-12-16 10:06:40", pay: "微信支付", serial: "4200001616", operate: "2026-12-16 10:06:40", note: "升级新建。套餐差价 20 元，补押金 100 元，本次实付 120 元。旧订单 170847742008110011 已完结。" },
-    { id: "1708477515134545922", subType: "换电卡", orderType: "服务购买", start: "2026-12-17 11:19:27", days: "30天", user: "u1", source: "智格", swapPackage: "0", status: "已付款", original: "149.00", deposit: "0.00", total: "149.00", urgency: "", payTime: "2026-12-17 11:19:27", pay: "微信支付", serial: "418420251217", operate: "2026-12-17 11:19:27", note: "直接购买双电。押金由组织抵扣。" }
+    { id: "170847742008110011", subType: "换电卡", orderType: "服务购买", commodity: "48V月卡", pkg: "单电池", cap: 1, origin: "直接购买", start: "2026-12-08 10:06:00", days: "30天", user: "u8", source: "智格", swapPackage: "0", status: "已完结", original: "90.00", deposit: "200.00", total: "290.00", urgency: "", payTime: "2026-12-08 10:06:12", pay: "微信支付", serial: "4200001608", operate: "2026-12-16 10:06:40", note: "升级双电后完结。套餐类型仍是购买时的单电池，不回写成双电。" },
+    { id: "170847742016120021", subType: "换电卡", orderType: "服务购买", commodity: "48V双电月卡", pkg: "双电池", cap: 2, origin: "套餐升级", start: "2026-12-16 10:06:40", days: "10天", user: "u8", source: "智格", swapPackage: "0", status: "已付款", original: "50.00", deposit: "100.00", total: "120.00", urgency: "", payTime: "2026-12-16 10:06:40", pay: "微信支付", serial: "4200001616", operate: "2026-12-16 10:06:40", note: "升级新建双电协议订单。套餐差价 20 元，补押金 100 元。旧单 170847742008110011 仍是单电池已完结。" },
+    { id: "1708477515134545922", subType: "换电卡", orderType: "服务购买", commodity: "48V双电月卡", pkg: "双电池", cap: 2, origin: "直接购买", start: "2026-12-17 11:19:27", days: "30天", user: "u1", source: "智格", swapPackage: "0", status: "已付款", original: "149.00", deposit: "0.00", total: "149.00", urgency: "", payTime: "2026-12-17 11:19:27", pay: "微信支付", serial: "418420251217", operate: "2026-12-17 11:19:27", note: "直接购买双电。押金由组织抵扣。" },
+    { id: "170847742010080008", subType: "换电卡", orderType: "服务购买", commodity: "48V月卡", pkg: "单电池", cap: 1, origin: "直接购买", start: "2026-12-10 14:03:00", days: "30天", user: "u2", source: "智格", swapPackage: "0", status: "已付款", original: "99.00", deposit: "300.00", total: "399.00", urgency: "", payTime: "2026-12-10 14:03:00", pay: "微信支付", serial: "4200001008", operate: "2026-12-10 14:03:00", note: "单电购买。套餐类型单电池，持有上限 1。" },
+    { id: "170847741101000003", subType: "换电卡", orderType: "服务购买", commodity: "48V月卡", pkg: "", cap: 1, origin: "直接购买", start: "2026-11-01 11:20:00", days: "30天", user: "u7", source: "智格", swapPackage: "0", status: "已付款", original: "99.00", deposit: "300.00", total: "399.00", urgency: "", payTime: "2026-11-01 11:20:00", pay: "微信支付", serial: "4200001101", operate: "2026-11-01 11:20:00", note: "历史协议订单未写套餐类型，列表按单电池读取，上限 1，不回填。" }
   ],
   agreements: [
     { id: "SA1001", user: "u1", pkg: "双电池", cap: 2, phase: "有效", days: 18, bats: [{ id: "BT0003", soc: 96 }, { id: "BT0004", soc: 88 }], frozen: false, note: "首块领取后开始计时。第二块后领，有效期未重置。" },
@@ -153,7 +159,10 @@ const S = { view: "commodity", detail: null, form: null, toast: "", filters: {},
 
 const $ = (id) => document.getElementById(id);
 function userText(id) { const u = DB.users[id]; return u ? u.name + " " + u.phone : id; }
-function tagPkg(pkg) { return `<span class="tag ${pkg === "双电池" ? "dual" : ""}">${pkg}</span>`; }
+function tagPkg(pkg) {
+  const t = pkg === "双电池" ? "双电池" : "单电池";
+  return `<span class="tag ${t === "双电池" ? "dual" : ""}">${t}</span>`;
+}
 function tagPhase(p) {
   const cls = p === "有效" ? "ok" : p === "已逾期" || p === "异常" ? "bad" : p === "待激活" ? "" : "warn";
   return `<span class="tag ${cls}">${p}</span>`;
@@ -326,9 +335,13 @@ function bindCommodity() {
 
 function serviceOrderPage() {
   const f = S.filters.serviceOrder || {};
-  const list = DB.serviceOrders.filter((o) => !f.phone || userText(o.user).includes(f.phone) || o.id.includes(f.phone));
+  const list = DB.serviceOrders
+    .filter((o) => !f.phone || userText(o.user).includes(f.phone) || o.id.includes(f.phone) || (o.commodity || "").includes(f.phone))
+    .filter((o) => !f.pkg || (o.pkg === "双电池" ? "双电池" : "单电池") === f.pkg);
   const rows = list.map((o) => `<tr>
-    <td>${o.id}</td><td>${o.subType}</td><td>${o.orderType}</td><td>${o.start}</td><td>${o.days}</td>
+    <td>${o.id}</td><td>${o.subType}</td><td>${tagPkg(o.pkg)}</td><td>${o.cap || 1}</td>
+    <td>${o.orderType}</td><td>${o.commodity || "—"}</td><td>${o.origin || "直接购买"}</td>
+    <td>${o.start}</td><td>${o.days}</td>
     <td>${userText(o.user)}</td><td>${o.source}</td><td>${o.swapPackage}</td><td>${o.status}</td>
     <td>${o.original}</td><td>${o.deposit}</td><td>${o.total}</td><td>${o.urgency || "—"}</td>
     <td>${o.payTime}</td><td>${o.pay}</td><td>${o.serial}</td><td>${o.operate}</td>
@@ -337,6 +350,10 @@ function serviceOrderPage() {
   const o = DB.serviceOrders.find((x) => x.id === S.detail);
   const detail = o ? `<div class="drawer"><b>服务协议订单 ${o.id}</b><div class="rows">
     <i>付费用户</i><span>${userText(o.user)}</span>
+    <i>商品</i><span>${o.commodity || "—"}</span>
+    <i>套餐类型</i><span>${tagPkg(o.pkg)}${o.pkg ? "" : "（历史空值，按单电池）"}</span>
+    <i>持有上限</i><span>${o.cap || 1}。购买/升级当时写入，不随是否领第二块变化。</span>
+    <i>来源</i><span>${o.origin || "直接购买"}</span>
     <i>订单状态</i><span>${o.status}</span>
     <i>服务时长</i><span>${o.days}</span>
     <i>实付押金</i><span>${o.deposit}</span>
@@ -346,11 +363,12 @@ function serviceOrderPage() {
   return `<div class="card">
     <div class="crumb">服务与支付订单管理 / <b>服务协议订单管理</b></div>
     ${filtersHtml([
-      `<input id="phone" placeholder="订单号 / 手机号 / 姓名" value="${f.phone || ""}" style="width:220px" />`
+      `<input id="phone" placeholder="订单号 / 手机号 / 姓名 / 商品" value="${f.phone || ""}" style="width:220px" />`,
+      `<select id="pkg"><option value="">套餐类型</option><option ${f.pkg === "双电池" ? "selected" : ""}>双电池</option><option ${f.pkg === "单电池" ? "selected" : ""}>单电池</option></select>`
     ])}
-    <div style="overflow:auto">${table(["订单号","服务类型","订单类型","服务开始时间","服务时长","付费用户","用户来源","紧急快换","订单状态","原价","实付押金","实付总金额","单次快换价格","支付时间","支付方式","支付流水号","操作时间","操作"], rows, 18)}</div>
+    <div style="overflow:auto">${table(["订单号","服务类型","套餐类型","持有上限","订单类型","商品","来源","服务开始时间","服务时长","付费用户","用户来源","紧急快换","订单状态","原价","实付押金","实付总金额","单次快换价格","支付时间","支付方式","支付流水号","操作时间","操作"], rows, 22)}</div>
     ${detail}
-    <p class="sub">周可升级双电后，旧服务协议订单变为已完结，同时新建一笔服务协议订单。</p>
+    <p class="sub">服务协议订单用套餐类型区分单电 / 双电（packageType 1/2）。升级后旧单仍是单电池已完结，新单是双电池。历史空值按单电池、上限 1，不回填。</p>
   </div>`;
 }
 
@@ -601,7 +619,7 @@ function statsPage() {
 const PAGES = {
   commodity: [commodityPage, bindCommodity],
   cardOrder: [cardOrderPage, () => { bindFilters(["phone", "pkg"]); document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { S.detail = b.dataset.open; render(); }); }],
-  serviceOrder: [serviceOrderPage, () => { bindFilters(["phone"]); document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { S.detail = b.dataset.open; render(); }); }],
+  serviceOrder: [serviceOrderPage, () => { bindFilters(["phone", "pkg"]); document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { S.detail = b.dataset.open; render(); }); }],
   agreement: [agreementPage, bindAgreement],
   voucher: [voucherPage, () => {}],
   swap: [swapPage, () => { bindFilters(["pkg"]); document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => { S.detail = b.dataset.open; render(); }); }],
